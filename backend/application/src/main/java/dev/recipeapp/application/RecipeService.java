@@ -1,0 +1,57 @@
+package dev.recipeapp.application;
+
+import dev.recipeapp.domain.Recipe;
+import dev.recipeapp.domain.Recipe.Provenance;
+import java.time.Clock;
+import java.util.Objects;
+import java.util.function.Supplier;
+import static dev.recipeapp.application.RecipeFailure.Code.*;
+
+public final class RecipeService {
+    private static final int MAX_RAW_TEXT_CODE_POINTS = 20_000;
+    private final RecipeRepository repository;
+    private final RecipeTextParser parser;
+    private final Clock clock;
+    private final Supplier<String> ids;
+
+    public RecipeService(RecipeRepository repository, RecipeTextParser parser, Clock clock, Supplier<String> ids) {
+        this.repository = Objects.requireNonNull(repository);
+        this.parser = Objects.requireNonNull(parser);
+        this.clock = Objects.requireNonNull(clock);
+        this.ids = Objects.requireNonNull(ids);
+    }
+
+    public Recipe createFromText(String actor, String text, Provenance source) {
+        requireActor(actor);
+        if (text == null || text.isBlank() || text.codePointCount(0, text.length()) > MAX_RAW_TEXT_CODE_POINTS)
+            throw new RecipeFailure(VALIDATION_ERROR);
+        requireActive(repository.accountState(actor));
+        var parsed = parser.parse(text);
+        var now = clock.instant();
+        var recipe = Recipe.draft(ids.get(), actor, text, parsed.title(), parsed.ingredients(),
+                parsed.steps(), source, now);
+        repository.create(recipe);
+        return recipe;
+    }
+
+    public Recipe get(String actor, String id) {
+        requireActor(actor);
+        if (id == null || id.isBlank()) throw new RecipeFailure(NOT_FOUND);
+        var recipe = repository.find(id).orElseThrow(() -> new RecipeFailure(NOT_FOUND));
+        if (!recipe.ownerId().equals(actor)) throw new RecipeFailure(NOT_FOUND);
+        return recipe;
+    }
+
+    public static void requireActive(RecipeRepository.AccountState state) {
+        switch (state) {
+            case ACTIVE -> { }
+            case MISSING -> throw new RecipeFailure(PROFILE_REQUIRED);
+            case DELETING -> throw new RecipeFailure(ACCOUNT_DELETING);
+            case DELETED -> throw new RecipeFailure(ACCOUNT_INACTIVE);
+        }
+    }
+
+    private static void requireActor(String actor) {
+        if (actor == null || actor.isBlank()) throw new RecipeFailure(UNAUTHENTICATED);
+    }
+}

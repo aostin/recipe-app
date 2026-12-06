@@ -1,0 +1,16 @@
+**/target/
+**/node_modules/
+frontend/dist/
+frontend/test-results/
+.env
+.env.*
+!.env.example
+.idea/
+*.iml
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+*.log
+.DS_Store

@@ -1,0 +1,311 @@
+openapi: 3.0.3
+info:
+  title: Recipe App API
+  version: 0.2.0
+  description: Contrato del flujo local de borradores privados. El parser es fake y la identidad de desarrollo
+    solo se admite en dev/test. Cognito y Bedrock aún no están integrados; fuera de dev/test las rutas
+    privadas fallan cerradas con 401.
+paths:
+  /api/v1/status:
+    get:
+      operationId: getStatus
+      summary: Estado del proceso API, sin comprobar dependencias externas
+      responses:
+        '200':
+          description: API en ejecución
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - UP
+                required:
+                - status
+  /api/v1/me/recipes/from-text:
+    post:
+      operationId: createRecipeFromText
+      summary: Crear borrador privado desde texto
+      description: La identidad del servidor fija el propietario. source omitido equivale a ORIGINAL.
+        Se rechazan campos desconocidos y atributos de propiedad/visibilidad enviados en el cuerpo. La
+        implementación local usa un parser determinista, sin IA real. La transacción exige perfil ACTIVE
+        y no permite escrituras parciales.
+      security: &id001
+      - localDevelopmentIdentity: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRecipeFromTextRequest'
+            example:
+              text: 'Lentejas
+
+                300 g de lentejas
+
+                Cocer con verduras.'
+              source:
+                type: ORIGINAL
+      responses:
+        '201':
+          description: Borrador creado
+          headers:
+            ETag:
+              description: Versión de Recipe entre comillas
+              schema:
+                type: string
+              example: '"1"'
+            Location:
+              description: Ruta del recurso creado
+              schema:
+                type: string
+              example: /api/v1/me/recipes/00000000-0000-0000-0000-000000000001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeDetail'
+        '400':
+          description: 'VALIDATION_ERROR: JSON mal formado, campos desconocidos o valores inválidos.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: 'UNAUTHENTICATED: falta contexto de identidad válido.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: PROFILE_REQUIRED, ACCOUNT_DELETING o ACCOUNT_INACTIVE. No se crea receta ni marcador.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: 'STORAGE_UNAVAILABLE: persistencia no disponible.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: 'INTERNAL_ERROR: fallo inesperado; nunca devuelve cuerpos internos ni texto de
+            receta.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/me/recipes/{recipeId}:
+    get:
+      operationId: getOwnedRecipeDetail
+      summary: Consultar borrador privado propio
+      security: *id001
+      parameters:
+      - name: recipeId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Identificador opaco de la receta.
+      responses:
+        '200':
+          description: Detalle privado del propietario
+          headers:
+            ETag:
+              description: Versión de Recipe entre comillas
+              schema:
+                type: string
+              example: '"1"'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeDetail'
+        '401':
+          description: 'UNAUTHENTICATED: falta contexto de identidad válido.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 'NOT_FOUND: receta inexistente o privada ajena, sin distinguirlas.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: 'STORAGE_UNAVAILABLE: persistencia no disponible.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: 'INTERNAL_ERROR: fallo inesperado sin detalles internos.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  securitySchemes:
+    localDevelopmentIdentity:
+      type: apiKey
+      in: header
+      name: X-Dev-User
+      description: Solo dev/test. Perfiles de prueba dev-user-a/dev-user-b preparados por el script local.
+        No es autenticación de producción ni se acepta en prod. Sin cabecera no hay usuario por defecto.
+  schemas:
+    CreateRecipeFromTextRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: Texto no blanco. Se conserva como metadata técnica y no se devuelve en el detalle.
+          maxLength: 20000
+        source:
+          $ref: '#/components/schemas/RecipeSource'
+      required:
+      - text
+    RecipeSource:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+          - ORIGINAL
+          - EXTERNAL
+        sourceUrl:
+          type: string
+          format: uri
+          pattern: ^https?://
+          maxLength: 2048
+        sourceName:
+          type: string
+          maxLength: 200
+        sourceAuthor:
+          type: string
+          maxLength: 200
+      required:
+      - type
+      description: Procedencia. EXTERNAL puede omitir URL mientras siga siendo borrador. No descarga URLs.
+        INTERNAL_COPY se reserva al caso de uso de copia.
+    Ingredient:
+      type: object
+      additionalProperties: false
+      properties:
+        rawText:
+          type: string
+        name:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+        notes:
+          type: string
+      required:
+      - rawText
+    RecipeStep:
+      type: object
+      additionalProperties: false
+      properties:
+        order:
+          type: integer
+          minimum: 1
+        instruction:
+          type: string
+          minLength: 1
+      required:
+      - order
+      - instruction
+    RecipeDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        recipeId:
+          type: string
+        ownerId:
+          type: string
+        lifecycle:
+          type: string
+          enum:
+          - DRAFT
+        visibility:
+          type: string
+          enum:
+          - PRIVATE
+        title:
+          type: string
+          maxLength: 200
+        ingredients:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ingredient'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipeStep'
+        provenance:
+          $ref: '#/components/schemas/RecipeSource'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          minimum: 1
+        contentRevision:
+          type: integer
+          minimum: 1
+      required:
+      - recipeId
+      - ownerId
+      - lifecycle
+      - visibility
+      - title
+      - ingredients
+      - steps
+      - provenance
+      - createdAt
+      - updatedAt
+      - version
+      - contentRevision
+    Problem:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+          enum:
+          - VALIDATION_ERROR
+          - UNAUTHENTICATED
+          - NOT_FOUND
+          - ACCOUNT_DELETING
+          - ACCOUNT_INACTIVE
+          - PROFILE_REQUIRED
+          - STORAGE_UNAVAILABLE
+          - INTERNAL_ERROR
+        detail:
+          type: string
+        traceId:
+          type: string
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      - traceId

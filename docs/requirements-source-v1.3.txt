@@ -1,0 +1,2636 @@
+Extracción textual de Recetas_AWS_MVP_Requisitos_v1.3.docx.
+Las tablas conservan texto, no su disposición visual. Referencia de producto.
+
+WEB DE RECETAS
+Documento de requisitos del MVP
+Arquitectura serverless en AWS + adaptación de recetas con IA
+Versión
+1.3 - Estructura del repositorio y unidades desplegables Lambda
+Fecha
+5 octubre 2026
+Estado
+Requisitos, dominio, persistencia, UX, API REST y arquitectura AWS v1 definidos
+Objetivo
+Dejar el MVP listo para cerrar arquitectura AWS, estructura de repositorio y comenzar implementación vertical con Quarkus/React
+Principio de alcance: una persona registrada puede guardar una receta, decidir si es privada o pública y obtener una versión estructurada y utilizable para Magimix Cook Expert.
+1. Propósito del documento
+Este documento recoge la primera toma de requisitos del producto y sirve como referencia para decidir qué se construye en el MVP, qué queda expresamente fuera y qué decisiones deben validarse antes de ampliar alcance. Está pensado para evolucionar junto con el proyecto y separar las necesidades de producto de las decisiones técnicas de implementación.
+Decisión de producto: El MVP se centrará en gestión de recetas propias, publicación opcional de recetas y adaptación con IA para Magimix Cook Expert. La despensa, OCR, planificación, clasificadores y monetización quedan para iteraciones posteriores.
+2. Visión del producto
+Una aplicación web donde el usuario pueda reunir sus recetas, decidir cuáles quiere compartir públicamente y transformarlas a un formato práctico adaptado al equipamiento de su cocina. La visión a largo plazo es que el sistema conozca tres contextos: qué recetas interesan al usuario, qué alimentos tiene disponibles y con qué aparatos puede cocinar.
+MVP: guardar recetas, controlar su visibilidad pública/privada y adaptarlas a Magimix Cook Expert.
+Evolución: importar recetas, gestionar despensa y sugerir recetas según disponibilidad.
+Visión futura: motor de adaptación de recetas a distintos electrodomésticos y contextos de cocina.
+3. Objetivos del MVP
+ID
+Objetivo
+OBJ-01
+Permitir que un usuario tenga una cuenta y acceda de forma segura a sus datos.
+OBJ-02
+Permitir crear, consultar, editar y eliminar recetas propias.
+OBJ-03
+Transformar una receta convencional en instrucciones adaptadas a Magimix Cook Expert mediante IA.
+OBJ-04
+Persistir la versión adaptada para no regenerarla innecesariamente y controlar costes.
+OBJ-05
+Mantener el coste operativo muy bajo para un uso personal / beta reducida.
+OBJ-06
+Servir como proyecto práctico de arquitectura AWS con decisiones justificables y observables.
+OBJ-07
+Permitir publicar voluntariamente una receta para que otras personas puedan consultarla en modo solo lectura.
+OBJ-08
+Ofrecer desde el MVP una experiencia web responsive e instalable como PWA, manteniendo una vía de evolución a iOS/Android sin duplicar el frontend.
+4. Métricas de éxito del MVP
+Un usuario nuevo puede registrarse, crear una receta y obtener una adaptación completa sin intervención manual del administrador.
+La receta adaptada se presenta con parámetros estructurados y comprensibles: acción, tiempo, temperatura, velocidad y accesorio cuando corresponda.
+La misma adaptación guardada puede consultarse posteriormente sin volver a llamar al modelo de IA.
+Una receta marcada como pública puede consultarse desde el catálogo público sin permitir que terceros la modifiquen.
+Los errores de autenticación, persistencia o transformación quedan registrados y son diagnosticables.
+El sistema deberá mantenerse, como objetivo de desarrollo/beta con tráfico mínimo, en un máximo aproximado de 10 EUR/mes, con alertas de presupuesto y revisión explícita si se supera.
+5. Usuarios y actores
+Actor
+Responsabilidad
+Usuario registrado
+Persona que guarda, adapta y decide la visibilidad de sus propias recetas.
+Servicio de identidad
+Gestiona autenticación, emisión/validación de tokens y, opcionalmente, federación social.
+Servicio de IA
+Convierte la receta de entrada en un plan de cocina estructurado compatible con Magimix.
+Administrador técnico
+Consulta métricas y logs. No necesita interfaz de administración en el MVP.
+Visitante
+Puede consultar el catálogo y el detalle de recetas públicas sin modificar contenido. Para guardar o adaptar recetas debe registrarse.
+6. Alcance funcional
+6.1 Incluido en el MVP
+Registro e inicio de sesión con email y contraseña gestionados por Amazon Cognito.
+Autenticación mediante OAuth 2.0 / OpenID Connect usando un proveedor gestionado; se priorizará Cognito y podrá habilitarse Google como proveedor social.
+CRUD de recetas propias con visibilidad PRIVATE/PUBLIC; PRIVATE será el valor por defecto.
+Entrada de receta pegando texto libre, interpretación automática a un modelo estructurado y revisión/edición antes de guardar.
+Solicitud de adaptación de una receta a Magimix Cook Expert.
+Respuesta estructurada de IA y validación básica de parámetros.
+Persistencia, consulta y edición manual de adaptaciones generadas.
+Consulta de un catálogo paginado de recetas públicas y detalle de receta pública en modo solo lectura.
+Interfaz web mínima responsive.
+Progressive Web App (PWA) instalable desde navegadores compatibles, reutilizando el mismo frontend React.
+Logs, métricas básicas y trazabilidad técnica.
+Infraestructura reproducible mediante IaC.
+6.2 Fuera de alcance del MVP
+Despensa e inventario de alimentos.
+Escaneo de tickets, listas de compra o códigos de barras.
+Recomendaciones basadas en ingredientes disponibles.
+Planificación semanal de comidas.
+Información nutricional o recomendaciones de salud.
+Clasificadores, etiquetas, categorías, filtros avanzados y búsqueda de texto completo.
+Comentarios, seguidores, perfiles sociales, ratings, comunidad avanzada o moderación editorial.
+Importación automática desde cualquier URL.
+Soporte para Thermomix, air fryer u otros electrodomésticos.
+Pagos, suscripciones y planes premium.
+Distribución nativa en App Store / Google Play y builds iOS/Android mediante Capacitor; queda para una evolución posterior al MVP. El MVP sí será instalable como PWA.
+Panel de administración de negocio.
+7. Historias de usuario prioritarias
+ID
+Historia
+Prioridad
+US-01
+Como visitante quiero registrarme/iniciar sesión para acceder a mis recetas.
+Must
+US-02
+Como usuario quiero pegar una receta en texto libre y revisar la estructura interpretada para guardarla sin introducir cada campo manualmente.
+Must
+US-03
+Como usuario quiero ver la lista de mis recetas para recuperar una receta guardada.
+Must
+US-04
+Como usuario quiero editar una receta para corregir ingredientes, cantidades o instrucciones.
+Must
+US-05
+Como usuario quiero eliminar una receta que ya no necesito.
+Must
+US-06
+Como usuario quiero pedir una adaptación de una receta a Magimix Cook Expert para cocinarla con mi robot.
+Must
+US-07
+Como usuario quiero ver claramente tiempo, temperatura, velocidad, accesorio y acción de cada paso adaptado.
+Must
+US-08
+Como usuario quiero guardar, recuperar y corregir manualmente una adaptación ya generada para no repetir el proceso y poder ajustar la IA.
+Must
+US-09
+Como usuario quiero saber si la IA no puede adaptar un paso con suficiente seguridad en lugar de recibir instrucciones aparentemente válidas.
+Should
+US-10
+Como usuario quiero volver a generar una adaptación cuando cambie la receta original.
+Should
+US-11
+Como usuario quiero ver y corregir el título, ingredientes, cantidades y pasos extraídos del texto antes de confirmar la receta.
+Must
+US-12
+Como propietario de una receta quiero elegir si es privada o pública para controlar quién puede verla.
+Must
+US-13
+Como visitante quiero consultar recetas públicas en modo solo lectura para descubrir recetas compartidas por otras personas.
+Must
+US-14
+Como propietario quiero volver una receta pública a privada para retirar su acceso público.
+Must
+US-15
+Como usuario quiero guardar una receta pública de otra persona en “Mis recetas” como una copia privada independiente.
+Must
+US-16
+Como lector quiero ver la atribución y fuente de una receta publicada para conocer su procedencia.
+Must
+US-17
+Como autor quiero que solo yo pueda modificar mis recetas públicas y que mis cambios se reflejen inmediatamente.
+Must
+US-18
+Como visitante quiero ver las últimas recetas publicadas y las recetas públicas de un autor concreto.
+Must
+US-19
+Como usuario quiero usar un displayName público separado de mi email para identificarme como autor.
+Must
+US-20
+Como usuario quiero poder instalar la aplicación web en mi dispositivo como PWA para abrirla con una experiencia similar a una app sin depender de una tienda de aplicaciones.
+Should
+8. Requisitos funcionales
+ID
+Requisito
+Prioridad
+RF-01
+El sistema deberá permitir registro, login, logout, verificación de email y recuperación de contraseña mediante Amazon Cognito, usando email como identificador de acceso.
+Must
+RF-02
+Cada receta deberá pertenecer a un único usuario. Si es PRIVATE, solo su propietario podrá leerla; si es PUBLIC, cualquier visitante podrá leerla en modo solo lectura. Solo el propietario podrá modificarla, borrarla o cambiar su visibilidad.
+Must
+RF-03
+El sistema deberá aceptar una receta pegada como texto libre y convertirla en una representación estructurada antes del guardado definitivo.
+Must
+RF-04
+Cada ingrediente conservará el texto original y podrá almacenar nombre normalizado, cantidad, unidad y notas; los campos no inferibles podrán quedar vacíos para corrección del usuario.
+Must
+RF-05
+El usuario deberá poder crear, consultar, editar y eliminar sus recetas.
+Must
+RF-06
+El usuario deberá poder solicitar una adaptación a Magimix desde una receta guardada.
+Must
+RF-07
+La adaptación deberá devolverse en un esquema estructurado y validable, no únicamente como texto libre.
+Must
+RF-08
+Cada paso adaptado podrá incluir acción, duración, temperatura, velocidad, accesorio e instrucción visible.
+Must
+RF-09
+El backend deberá validar rangos y valores permitidos antes de persistir una adaptación.
+Must
+RF-10
+La adaptación generada deberá persistirse vinculada a la versión de la receta de origen.
+Must
+RF-11
+Si una receta cambia después de una adaptación, el sistema deberá marcar esa adaptación como potencialmente desactualizada o requerir regeneración.
+Should
+RF-12
+El sistema deberá evitar llamadas duplicadas al modelo cuando existe una adaptación vigente y el usuario solo desea consultarla.
+Must
+RF-13
+Ante una respuesta inválida del modelo, el sistema deberá informar de fallo y no presentar parámetros no validados como instrucciones definitivas.
+Must
+RF-14
+El sistema deberá registrar el resultado técnico de cada transformación: éxito/fallo, latencia y modelo utilizado, sin almacenar secretos.
+Should
+RF-15
+La aplicación deberá mostrar una previsualización editable del resultado del parsing antes de guardar la receta como definitiva.
+Must
+RF-16
+El usuario deberá poder editar manualmente una adaptación generada y guardar la versión corregida sin perder la referencia a la generación original.
+Must
+RF-17
+El sistema deberá conservar el texto original pegado, al menos durante la vida de la receta, para trazabilidad y futuros reprocesados.
+Should
+RF-18
+Cada receta tendrá un campo de visibilidad con valores PRIVATE o PUBLIC. El valor por defecto será PRIVATE.
+Must
+RF-19
+El propietario podrá cambiar una receta entre PRIVATE y PUBLIC sin duplicar la receta ni perder sus adaptaciones.
+Must
+RF-20
+El sistema expondrá un catálogo público paginado y un detalle de receta pública accesibles sin autenticación.
+Must
+RF-21
+El catálogo público del MVP se ordenará por fecha de publicación/actualización definida por producto y no requerirá búsqueda, categorías ni clasificadores.
+Must
+RF-22
+Cuando una receta pública pase a PRIVATE, dejará de estar disponible inmediatamente a través de los endpoints públicos.
+Must
+RF-23
+Toda receta tendrá lifecycle DRAFT o SAVED. Un DRAFT podrá ser incompleto y nunca podrá publicarse.
+Must
+RF-24
+La publicación exigirá como mínimo título, un ingrediente válido, un paso válido, displayName del autor y procedencia válida.
+Must
+RF-25
+La procedencia será obligatoria para publicar contenido externo. Una receta EXTERNAL requerirá al menos sourceUrl; ORIGINAL no requerirá fuente externa.
+Must
+RF-26
+El texto rawText se conservará como dato técnico y no tendrá que mostrarse al usuario una vez confirmada la receta.
+Should
+RF-27
+Un usuario podrá copiar una receta PUBLIC ajena a “Mis recetas”. Se creará una nueva Recipe privada, independiente y con procedencia INTERNAL_COPY.
+Must
+RF-28
+La copia conservará la atribución interna y, cuando exista, la fuente externa de la receta de origen. La copia sobrevivirá a cambios de visibilidad o borrado de la receta original.
+Must
+RF-29
+El usuario tendrá un displayName público. El email no se expondrá en catálogo, detalle público ni autoría.
+Must
+RF-30
+El sistema permitirá listar las últimas recetas públicas y las recetas públicas de un autor concreto.
+Must
+RF-31
+RecipeAdaptation será un recurso separado de Recipe. En el MVP se mantendrá una única adaptación activa para Magimix por receta, aunque el modelo permitirá futuras adaptaciones.
+Must
+RF-32
+Cada adaptación deberá indicar si fue generada por IA y si posteriormente fue modificada por el usuario.
+Must
+RF-33
+Al eliminar una cuenta se eliminarán o dejarán inaccesibles las recetas originales del usuario; las copias independientes de otros usuarios permanecerán.
+Should
+RF-34
+El frontend del MVP deberá poder instalarse como PWA en navegadores compatibles mediante Web App Manifest y service worker. No se exige soporte offline completo de recetas/datos dinámicos en el MVP.
+Should
+9. Criterios de aceptación clave
+ID
+Criterio
+CA-01 / Alta
+Dado un visitante no autenticado, cuando completa correctamente el login, obtiene una sesión válida y accede a su área privada.
+CA-02 / Aislamiento
+Dado un usuario A y una receta PRIVATE propiedad de B, cuando A o un visitante intenta acceder por una ruta privada/no pública, la API rechaza el acceso.
+CA-03 / Crear receta
+Dado un usuario autenticado, cuando envía una receta válida, esta se persiste y puede recuperarse posteriormente.
+CA-04 / Adaptación
+Dada una receta válida, cuando el usuario solicita adaptación, el sistema devuelve un plan Magimix estructurado o un error controlado.
+CA-05 / Validación
+Si el modelo devuelve valores fuera del conjunto permitido, la respuesta no se almacena como adaptación válida.
+CA-06 / Reutilización
+Dada una adaptación ya persistida para la versión actual de la receta, su consulta no genera una nueva llamada al modelo.
+CA-07 / Edición
+Cuando cambia el contenido relevante de una receta, el sistema puede identificar que la adaptación anterior ya no representa exactamente la receta actual.
+CA-08 / Parsing
+Dado un texto libre que contiene una receta, cuando el usuario lo pega, el sistema propone una estructura con título, ingredientes y pasos y permite corregirla antes de guardar.
+CA-09 / Edición IA
+Dada una adaptación generada, el usuario puede modificar sus pasos/parámetros y recuperar posteriormente la versión corregida.
+CA-10 / Publicación
+Dada una receta PRIVATE propia, cuando su propietario cambia la visibilidad a PUBLIC, la receta aparece en el catálogo público y puede abrirse sin autenticación.
+CA-11 / Retirada
+Dada una receta PUBLIC, cuando su propietario la cambia a PRIVATE, deja de ser accesible desde el catálogo y detalle públicos.
+CA-12 / Solo lectura
+Dada una receta PUBLIC de otro usuario, un visitante o usuario distinto puede leerla pero no editarla, borrarla ni cambiar su visibilidad.
+CA-13 / Borrador
+Dado un parsing incompleto, el usuario puede conservarlo como DRAFT; un DRAFT no puede cambiar a PUBLIC.
+CA-14 / Calidad publicación
+Dada una receta sin título, ingredientes, pasos, displayName o procedencia requerida, PublishRecipe rechaza la operación indicando los campos que faltan.
+CA-15 / Atribución
+Dada una receta EXTERNAL publicada, el detalle público muestra su fuente y no elimina esa procedencia al copiarla.
+CA-16 / Guardar receta ajena
+Dada una receta PUBLIC de otro autor, cuando un usuario pulsa “Guardar en mis recetas”, se crea una nueva receta PRIVATE bajo su propiedad con referencia a la procedencia original.
+CA-17 / Independencia de copia
+Dada una copia interna, si el autor original edita, privatiza o elimina su receta, la copia del segundo usuario sigue existiendo y no cambia automáticamente.
+CA-18 / Autor público
+Dado un usuario con recetas públicas, un visitante puede listar sus recetas mediante su identidad pública y ver su displayName sin conocer su email.
+CA-19 / Edición pública
+Dada una receta PUBLIC, solo su owner puede editarla y los cambios confirmados son visibles de inmediato en el detalle público.
+CA-20 / Trazabilidad IA
+Dada una adaptación editada manualmente, la aplicación puede distinguir que provino de IA y que fue modificada posteriormente por el usuario.
+CA-21 / PWA
+Dado un navegador compatible, el usuario puede instalar la aplicación, abrirla desde su icono y acceder al mismo frontend React; la ausencia de conexión no obliga al MVP a ofrecer funcionalidad completa offline.
+10. Requisitos no funcionales
+ID / Área
+Requisito
+Prioridad
+RNF-01 Seguridad
+Todas las APIs privadas requerirán un token válido; no se implementará autenticación propia desde cero.
+Must
+RNF-02 Coste
+La arquitectura priorizará servicios pay-per-use y serverless para minimizar coste en periodos sin tráfico.
+Must
+RNF-03 Escalabilidad
+El MVP deberá poder absorber crecimiento moderado sin rediseñar compute o almacenamiento básicos.
+Should
+RNF-04 Rendimiento
+CRUD de recetas deberá sentirse interactivo; las operaciones de IA podrán tener una latencia superior y mostrar estado de procesamiento.
+Should
+RNF-05 Observabilidad
+Errores de API, Lambda y llamadas de IA deberán poder diagnosticarse mediante logs y métricas centralizadas.
+Must
+RNF-06 Privacidad
+Las recetas serán PRIVATE por defecto. La publicación será opt-in. Una receta PUBLIC podrá exponerse a terceros en modo solo lectura, manteniendo siempre las operaciones de escritura restringidas al propietario.
+Must
+RNF-07 Mantenibilidad
+La lógica de dominio no deberá depender directamente del proveedor de persistencia o del modelo de IA.
+Should
+RNF-08 Reproducibilidad
+La infraestructura se definirá como código y se podrá desplegar al menos en un entorno de desarrollo.
+Should
+RNF-09 Resiliencia
+Los fallos del proveedor de IA no deberán provocar pérdida de la receta original.
+Must
+RNF-10 Portabilidad IA
+La aplicación encapsulará el acceso al LLM detrás de una interfaz/puerto para facilitar cambiar de modelo.
+Could
+RNF-11 Coste público
+El catálogo público deberá usar consultas indexadas y paginadas; se evitarán scans completos de DynamoDB para mantener coste y latencia controlados.
+Must
+RNF-12 Cacheabilidad
+Las lecturas públicas deberán poder beneficiarse de caché/CDN en futuras optimizaciones sin alterar la autorización de escritura.
+Could
+RNF-13 Frontend multiplataforma
+La UI deberá diseñarse responsive/mobile-first y evitar dependencias web incompatibles con una futura envoltura Capacitor salvo justificación. La lógica de negocio seguirá residiendo en el backend/API compartido.
+Should
+11. Modelo de dominio inicial
+Entidad
+Datos / responsabilidad
+User
+userId (subject de Cognito), displayName público, createdAt y estado de cuenta. El email pertenece a identidad/autenticación y nunca se expone como dato público. No se almacenan contraseñas en la aplicación.
+Recipe
+Aggregate root. recipeId, ownerId, lifecycle (DRAFT/SAVED), visibility (PRIVATE/PUBLIC), publishedAt opcional, title, servings/tiempos/notas opcionales, ingredients, steps, provenance, rawText técnico, createdAt, updatedAt y version.
+Ingredient
+rawText, name normalizado opcional, quantity opcional, unit opcional, notes opcionales.
+RecipeStep
+order, rawText/instruction; estructura adicional solo cuando aporte valor.
+RecipeAdaptation
+Aggregate root separado. adaptationId, recipeId, recipeVersion, appliance, status, model/provider, generatedAt, updatedAt, active, generatedByAi y editedByUser. En el MVP habrá como máximo una adaptación activa por receta/aparato.
+CookingStep
+order, action, durationSeconds, temperatureC, speed, accessory, instruction, warnings opcionales.
+RecipeProvenance
+Value Object que conserva autoría y origen: type ORIGINAL/EXTERNAL/INTERNAL_COPY; sourceUrl/sourceName/sourceAuthor cuando proceda; copiedFromRecipeId y referencia de autor interno cuando la receta se guarde desde el catálogo. La procedencia no se pierde al copiar.
+Criterio de diseño: La respuesta del modelo de IA debe transformarse a un CookingPlan estructurado. El texto libre puede existir como instrucción visible, pero no será la única representación.
+12. Contrato API preliminar (sustituido por el contrato REST v1 de la sección 32)
+Método
+Ruta
+Responsabilidad
+GET
+/recipes
+Lista las recetas del usuario autenticado; la UI podrá separar privadas y públicas.
+POST
+/recipes
+Crea una receta a partir de datos estructurados; el flujo principal desde texto libre usa /recipes/from-text.
+GET
+/recipes/{recipeId}
+Obtiene una receta del usuario.
+PUT
+/recipes/{recipeId}
+Actualiza una receta e incrementa su versión lógica.
+DELETE
+/recipes/{recipeId}
+Elimina una receta.
+POST
+/recipes/{recipeId}/adaptations
+Genera o regenera la adaptación activa de la receta para Magimix.
+GET
+/recipes/{recipeId}/adaptations
+Recupera la adaptación activa de la receta en el MVP.
+PATCH
+/recipes/{recipeId}/visibility
+Cambia la visibilidad de una receta propia entre PRIVATE y PUBLIC.
+GET
+/public/recipes
+Lista paginada de recetas públicas; no requiere autenticación.
+GET
+/public/recipes/{recipeId}
+Obtiene el detalle en modo solo lectura de una receta PUBLIC.
+POST
+/recipes/from-text
+Interpreta texto libre y crea/retorna un borrador estructurado revisable.
+POST
+/recipes/{recipeId}/confirm
+Confirma un DRAFT válido y lo convierte en SAVED.
+POST
+/public/recipes/{recipeId}/copy
+Crea una copia privada independiente en “Mis recetas”; requiere autenticación.
+GET
+/public/users/{userId}/recipes
+Lista las recetas PUBLIC de un autor identificado por userId público/estable; la respuesta muestra su displayName.
+PUT
+/recipes/{recipeId}/adaptation
+Actualiza manualmente la adaptación activa y marca editedByUser.
+13. Arquitectura AWS propuesta para el MVP
+Capa
+Servicio candidato
+Uso
+Frontend
+React + TypeScript + Vite como SPA/PWA sobre S3 + CloudFront
+Cliente web responsive e instalable. El mismo código React será la base de una futura app iOS/Android mediante Capacitor; se evita SSR en el MVP para mantener despliegue y coste simples.
+Identidad
+Amazon Cognito User Pool
+Email/password; OAuth 2.0/OIDC con Authorization Code + PKCE para la SPA; verificación de email y recuperación de contraseña.
+API
+Amazon API Gateway HTTP API
+Exposición de endpoints y validación de JWT.
+Compute
+AWS Lambda + Quarkus / Java 21
+Backend REST serverless como monolito modular; quarkus-amazon-lambda-http y API Gateway HTTP API.
+Persistencia
+Amazon DynamoDB
+Recetas y adaptaciones. El diseño incluirá un acceso indexado a recetas PUBLIC (por ejemplo, GSI con clave de visibilidad y fecha de publicación) para evitar scans en el catálogo.
+IA
+Amazon Bedrock
+Modelo fundacional con salida estructurada; modelo concreto se elegirá por calidad/coste.
+Ficheros
+Amazon S3
+Reservado para imágenes u objetos cuando entren en alcance; no es obligatorio para la primera vertical slice.
+Observabilidad
+Amazon CloudWatch
+Logs, métricas y alarmas básicas.
+IaC
+Terraform
+Fuente de verdad del despliegue y configuración de infraestructura.
+13.1 Decisiones arquitectónicas iniciales
+No se desplegarán contenedores ni ECS/Fargate en el MVP salvo que aparezca una necesidad técnica concreta.
+No se dividirá el backend en microservicios por endpoint. Se priorizará un monolito modular / modular serverless con separación de dominio, aplicación, puertos y adaptadores.
+El dominio no conocerá DynamoDB ni Bedrock directamente.
+Las adaptaciones se cachearán/persistirán para reducir coste de IA.
+El modelo de IA se tratará como dependencia sustituible.
+No se introducirán SQS, EventBridge, Step Functions u OpenSearch hasta que un caso de uso lo justifique.
+13.2 Estrategia de desarrollo y pruebas en local
+La aplicación se desarrollará localmente sin requerir un despliegue AWS para cada cambio. La emulación local no sustituirá las pruebas de integración en una cuenta de desarrollo.
+Componente
+Desarrollo local
+Prueba cercana a AWS
+Frontend
+Vite dev server; React + TypeScript. PWA/Service Worker se probará explícitamente cuando sea necesario para evitar que la caché complique el desarrollo diario.
+Build estático servido como en CloudFront; validación de manifest, instalación PWA y comportamiento responsive en dispositivos/navegadores objetivo.
+Lambda/API
+Quarkus Dev Mode: servidor mock de eventos Lambda y endpoints HTTP locales
+SAM CLI + Docker usando la plantilla generada por Quarkus; Terraform sigue siendo la fuente de verdad de infraestructura.
+DynamoDB
+DynamoDB Local en Docker, endpoint configurable por perfil dev
+Pruebas de integración contra DynamoDB real en entorno dev.
+Cognito
+Claims/usuario simulado en tests y eventos API Gateway; no guardar contraseñas localmente
+Login real contra Cognito en entorno dev para probar redirecciones, JWT y autorización.
+Bedrock
+Implementación fake/stub del puerto AI para desarrollo determinista y sin coste
+Tests explícitos contra Bedrock real para evaluar parsing/adaptación, coste y latencia.
+Regla: primero se prueba el dominio sin AWS; después adaptadores con servicios locales/fakes; finalmente un conjunto pequeño de pruebas end-to-end en AWS dev. No se intentará emular Cognito o Bedrock al 100 % en local.
+Evolución de tooling de desarrollo: más adelante se diseñará una red agéntica para asistir en análisis, codificación, tests y revisión. Esta automatización se tratará como tooling de ingeniería y no como parte del runtime ni del alcance funcional del MVP.
+13.3 Estrategia PWA y aplicación móvil
+El MVP se construirá como una SPA React responsive y, además, como Progressive Web App. Esto permite instalar la aplicación desde navegadores compatibles y reutilizar una única base de código para web y móvil durante la primera fase.
+La PWA incluirá Web App Manifest y service worker. El objetivo inicial es instalación, identidad visual y caché de assets estáticos; no se considera requisito del MVP que las operaciones con recetas, autenticación o IA funcionen completamente offline.
+Cuando exista una necesidad real de distribución por App Store/Google Play o de APIs nativas (por ejemplo cámara para escanear listas/tickets, notificaciones o integración con el dispositivo), se añadirá Capacitor al proyecto React existente. Capacitor generará los proyectos iOS/Android y actuará como contenedor/bridge nativo, manteniendo el backend y la mayor parte del frontend compartidos.
+Secuencia acordada:
+MVP: React + TypeScript + Vite, responsive y PWA instalable.
+Tras estabilizar el MVP: evaluar Capacitor y generar targets Android/iOS.
+Cuando entren funciones como escaneo de compra: usar plugins/APIs nativas de cámara desde Capacitor si aportan valor.
+No mantener un frontend React Native separado salvo que futuras necesidades nativas justifiquen explícitamente ese coste.
+14. Requisitos específicos de la adaptación con IA
+Entrada: receta estructurada y perfil/capacidades conocidas de Magimix Cook Expert.
+Salida: JSON u objeto equivalente que cumpla un esquema definido por la aplicación.
+La IA podrá proponer varias operaciones para un único paso original si el proceso de cocina lo requiere.
+El sistema deberá distinguir entre parámetros verificables y texto explicativo.
+Los parámetros deberán contrastarse contra un catálogo de capacidades válidas del electrodoméstico antes de aceptarse.
+Cuando falte información o exista ambigüedad relevante, se deberá devolver warning/uncertainty en lugar de inventar silenciosamente un parámetro.
+Se almacenará qué modelo generó cada adaptación para poder comparar calidad y coste en pruebas posteriores.
+14.1 Perfil de capacidades Magimix Cook Expert propuesto
+El validador no confiará únicamente en el LLM. La adaptación se contrastará contra un ApplianceProfile versionado. Para el primer perfil se usarán, como mínimo, las siguientes reglas:
+Capacidad
+Regla inicial
+Uso en validación
+Temperatura
+30-160 °C; precisión de 1 °C
+Rechazar temperaturas fuera de rango. Permitir sin calentamiento.
+Tiempo
+5 segundos a 4 horas
+Rechazar duraciones fuera de rango por operación.
+Velocidad
+0; 1A; 2A; 3-18
+Validar valores exactos. 0 = calentar sin rotación; 1A/2A = intermitentes.
+Bol metálico
+2,5 L de capacidad de trabajo
+Advertir si cantidades parecen exceder capacidad; inicialmente será una validación conservadora.
+Accesorios base
+Cuchilla universal, batidor, cesta vapor, bowls de procesador, cuchillas/discos de corte/rallado
+El CookingStep deberá indicar accesorio/recipiente cuando sea necesario.
+Operaciones
+Cocinar/calentar, remover, triturar/picar, mezclar/batir, amasar, vapor, cortar/rallar
+El LLM elegirá una operación de catálogo; evitar acciones inventadas.
+Programas
+EXPERT como representación canónica; programas automáticos solo cuando aporten una equivalencia clara
+Evita depender en el MVP de todos los programas preconfigurados.
+Nota: las reglas anteriores son una propuesta de implementación basada en documentación y recetas oficiales. Antes de bloquearlas como especificación definitiva, conviene contrastarlas con el modelo/firmware concreto de la Cook Expert utilizada para las pruebas.
+15. Seguridad y privacidad
+HTTPS obligatorio para el tráfico externo.
+Autorización por propiedad del recurso para operaciones privadas y de escritura; conocer un recipeId no debe permitir modificar una receta ajena. Las recetas PUBLIC tendrán una ruta explícita de lectura pública.
+Principio de mínimo privilegio en roles IAM de Lambdas.
+Secrets y credenciales fuera del código fuente.
+No registrar tokens de acceso ni información sensible innecesaria en logs.
+Recetas PRIVATE por defecto. La publicación será opt-in, reversible y controlada exclusivamente por el propietario.
+Política de retención/borrado de cuenta y datos: pendiente antes de una beta pública.
+Antes de una beta pública abierta, deberán definirse términos de publicación, mecanismo mínimo de retirada/reporte y criterios de actuación ante contenido de terceros o contenido indebido.
+16. Flujo de usuario del MVP
+1. El usuario accede a la web e inicia sesión.
+2. Entra en “Mis recetas”.
+3. Pega una receta en texto libre.
+4. La aplicación extrae título, ingredientes y pasos; el usuario revisa/corrige y confirma el guardado como PRIVATE por defecto.
+5. Opcionalmente cambia la receta a PUBLIC para compartirla; puede revertirla a PRIVATE en cualquier momento.
+6. Pulsa “Adaptar a Magimix”.
+7. La aplicación muestra estado de generación.
+8. Si la respuesta es válida, muestra los pasos adaptados de forma legible; el usuario puede corregirlos manualmente y guardarlos.
+9. En visitas posteriores puede abrir la receta y reutilizar la adaptación existente; los visitantes pueden consultar las recetas PUBLIC en modo solo lectura.
+17. Backlog posterior al MVP
+Orden
+Funcionalidad
+Razonamiento
+P1
+Importación de receta desde URL
+Reduce fricción de entrada y refuerza la propuesta “cualquier receta -> mi cocina”.
+P1
+Feedback útil/no útil
+Crea una métrica de calidad real.
+P2
+Despensa manual
+Base para recomendaciones por disponibilidad.
+P2
+Sugerencias de recetas según despensa
+Añade contexto de inventario.
+P2
+Lista de compra
+Conecta recetas con inventario faltante.
+P3
+Escaneo de lista de compra
+OCR relativamente acotado antes de abordar tickets.
+P3
+Escaneo de ticket
+Requiere OCR + normalización robusta de productos.
+P3
+Otros electrodomésticos
+Generaliza el motor de transformación.
+P4
+Plan premium / pagos
+Solo después de validar uso recurrente y willingness to pay.
+P4
+Despensa compartida / hogar
+Casos multiusuario y permisos adicionales.
+P2
+Etiquetas, categorías y clasificadores
+Mejoran descubrimiento y organización cuando exista suficiente volumen de recetas públicas; se posponen para evitar ampliar el dominio del MVP.
+P3
+Búsqueda y filtros avanzados
+Solo tiene sentido cuando el catálogo público crezca; evitar OpenSearch u otra infraestructura hasta demostrar necesidad.
+P2
+Visibilidad UNLISTED
+Permite compartir por enlace sin aparecer en catálogo; modelar Visibility como enum extensible, pero no implementar ahora.
+P2
+Escalado automático de raciones
+Recalcular cantidades y revisar pasos cuando el usuario cambia servings.
+P2
+Edición conversacional de adaptación
+Permitir indicaciones como “sin vaporera” o “hazla para 2” en vez de regeneración completa.
+P3
+Versionado e historial de recetas/adaptaciones
+Conservar varias revisiones y restaurar versiones anteriores.
+P3
+Favoritos/likes/comentarios
+Funciones sociales solo después de validar uso real del catálogo.
+P2
+Capacitor + distribución iOS/Android
+Reutilizar el frontend React para generar aplicaciones iOS/Android cuando exista una necesidad real de tienda o APIs nativas; priorizarlo al incorporar cámara/notificaciones.
+18. Riesgos e hipótesis a validar
+ID
+Riesgo
+Tratamiento inicial
+R-01
+Calidad de la adaptación
+El LLM puede producir instrucciones plausibles pero incorrectas. Mitigación: esquema, validación, warnings y pruebas con recetas reales.
+R-02
+Conocimiento del aparato
+Es necesario definir con precisión capacidades, velocidades, temperaturas, accesorios y restricciones de Magimix.
+R-03
+Coste IA
+Puede dominar el coste variable. Mitigación: modelos económicos, persistencia, límites y medición por adaptación.
+R-04
+Valor de producto
+Guardar recetas es commodity. La hipótesis diferencial es la adaptación fiable a equipamiento y, más adelante, contexto de despensa.
+R-05
+Feature creep
+Despensa, OCR, nutrición y comunidad pueden retrasar indefinidamente el producto usable. Mitigación: out-of-scope explícito.
+R-06
+Copyright / publicación de contenido de terceros
+Al permitir recetas PUBLIC, un usuario podría publicar contenido copiado de terceros. Antes de una beta abierta se deberán definir condiciones de publicación, retirada/reporte y una política mínima de actuación.
+R-07
+Catálogo público sin clasificadores
+En el MVP el descubrimiento será deliberadamente simple (listado paginado). No introducir búsqueda full-text, tags o rankings hasta que el volumen lo justifique.
+19. Decisiones y propuestas pendientes de confirmar
+ID
+Decisión / propuesta
+Estado
+Q-01
+La entrada de receta por texto libre entra en el MVP. Flujo: pegar texto -> parsing estructurado -> previsualizar/corregir -> guardar.
+DECIDIDO
+Q-02
+Email + contraseña mediante Cognito User Pool. Se propone usar el login gestionado de Cognito y Authorization Code + PKCE para mantener OAuth 2.0/OIDC sin gestionar contraseñas en React.
+DECIDIDO / detalle técnico propuesto
+Q-03
+Modelo mínimo decidido: título; texto original; ingredientes con texto original y, cuando sea posible, nombre, cantidad, unidad y notas; pasos ordenados; raciones, tiempos y notas como opcionales. Se añade visibility PRIVATE/PUBLIC y publishedAt opcional. Clasificadores, categorías, etiquetas, nutrición e imágenes quedan fuera del núcleo del MVP.
+DECIDIDO
+Q-04
+Perfil inicial Magimix propuesto: Expert manual; temperatura 30-160 °C (precisión 1 °C); tiempo 5 s-4 h; velocidades 0, 1A, 2A y 3-18; bol metálico 2,5 L de capacidad de trabajo. Acciones: calentar/cocinar, remover, triturar, picar, amasar, batir, vapor, cortar/rallar con accesorios. Validar además accesorio/recipiente y capacidad.
+DECIDIDO
+Q-05
+Sí. El usuario podrá editar manualmente una adaptación generada en el MVP.
+DECIDIDO
+Q-06
+Propuesta: React + TypeScript + Vite en frontend; Quarkus + Java 21 + Maven en backend; Quarkus REST sobre AWS Lambda HTTP. Mantener arquitectura hexagonal/modular dentro de una única unidad de despliegue al principio.
+DECIDIDO
+Q-07
+Terraform será la herramienta de Infrastructure as Code.
+DECIDIDO
+Q-08
+Objetivo de coste durante desarrollo/beta con tráfico mínimo: <= 10 EUR/mes. Se configurarán alertas de presupuesto y se revisará especialmente el consumo de Bedrock.
+DECIDIDO
+Q-09
+Visibilidad de recetas: cada receta será PRIVATE por defecto y su propietario podrá cambiarla a PUBLIC. Una receta PUBLIC será legible por cualquier visitante, incluso sin login, mediante endpoints públicos de solo lectura.
+DECIDIDO
+Q-10
+Clasificadores/tags/categorías: fuera del MVP; se mantienen en backlog como mejora de organización y descubrimiento cuando aumente el catálogo público.
+DECIDIDO
+Q-11
+Tooling futuro: se trabajará más adelante en una red agéntica que ayude a codificar/probar/revisar el proyecto; queda separado de los requisitos funcionales del producto.
+DECIDIDO / FUTURO
+Q-12
+Ciclo de vida: Recipe usará lifecycle DRAFT/SAVED separado de visibility PRIVATE/PUBLIC. DRAFT no puede publicarse.
+DECIDIDO
+Q-13
+Propiedad: cada Recipe tiene un único owner. Solo el owner modifica, elimina o cambia visibilidad, incluida una receta PUBLIC.
+DECIDIDO
+Q-14
+Guardar receta pública: “Guardar en mis recetas” crea una copia PRIVATE e independiente. No se sincroniza con la original.
+DECIDIDO
+Q-15
+Procedencia: se conserva autoría/fuente. EXTERNAL requerirá fuente para publicación; INTERNAL_COPY conservará referencia al autor/origen y la fuente externa heredada cuando exista.
+DECIDIDO
+Q-16
+Calidad mínima para publicar: título, >=1 ingrediente válido, >=1 paso válido, displayName y procedencia válida.
+DECIDIDO
+Q-17
+RecipeAdaptation será un agregado separado; MVP con una adaptación activa por receta/aparato y trazabilidad de generación IA + edición manual.
+DECIDIDO
+Q-18
+Catálogo: últimas publicadas y listado por usuario. El usuario se identifica mediante un userId público/estable y se muestra su displayName. Búsqueda y clasificadores se posponen.
+DECIDIDO
+Q-19
+Cuenta: displayName público obligatorio; email nunca público. Al borrar cuenta se retiran sus recetas originales, pero las copias de terceros sobreviven.
+DECIDIDO
+Q-20
+UNLISTED, escalado de raciones, edición conversacional de IA y versionado se registran como evolución posterior.
+FUTURO
+Q-21
+Estrategia móvil: el MVP será responsive e instalable como PWA. La publicación como app iOS/Android se abordará posteriormente con Capacitor reutilizando el frontend React; no se desarrollará un frontend React Native separado en esta fase.
+DECIDIDO / CAPACITOR FUTURO
+20. Definition of Done del MVP
+Un usuario puede registrarse con email/password, verificar su email, autenticarse, recuperar su contraseña y cerrar sesión.
+Puede pegar una receta en texto libre, revisar/corregir el parsing, guardarla, listar, abrir, editar y eliminar una receta propia.
+Puede cambiar una receta propia entre PRIVATE y PUBLIC; el catálogo público refleja el cambio sin permitir escritura a terceros.
+Puede solicitar una adaptación Magimix, obtener un CookingPlan validado y editar manualmente la adaptación.
+La adaptación queda persistida y puede reutilizarse.
+Las recetas PRIVATE de distintos usuarios están correctamente aisladas; las PUBLIC son legibles por terceros únicamente en modo solo lectura.
+Existe gestión controlada de errores de IA.
+Existen logs y métricas mínimas para diagnosticar fallos.
+La infraestructura puede desplegarse de forma reproducible.
+El frontend se comporta correctamente en viewport móvil y puede instalarse como PWA en al menos un navegador compatible de prueba.
+Hay al menos un conjunto pequeño de recetas reales usado como test funcional de transformación.
+Las funcionalidades marcadas como fuera de alcance no bloquean el uso end-to-end del MVP.
+El entorno de desarrollo/beta dispone de un presupuesto/alerta de coste alineado con el objetivo de 10 EUR/mes.
+21. Registro de decisiones y cambios
+Versión
+Fecha
+Cambio
+0.1
+17/09/2026
+Documento inicial. Se fija como vertical slice: autenticación + CRUD recetas + adaptación Magimix con IA.
+0.2
+17/09/2026
+Entrada por texto libre, login email/password, edición manual de adaptaciones y Terraform decididos. Se proponen modelo mínimo de receta, perfil Magimix, stack React + Quarkus/Java 21 y estrategia de pruebas locales.
+0.3
+17/09/2026
+Se incorpora visibilidad PRIVATE/PUBLIC y catálogo público de solo lectura; PRIVATE por defecto. Se cierran stack React + TypeScript + Vite / Quarkus + Java 21, perfil Magimix y guardrail de coste <= 10 EUR/mes. Clasificadores quedan para futuro y se registra la futura red agéntica como tooling de ingeniería.
+0.4
+20/09/2026
+Se consolida el modelo de dominio: lifecycle DRAFT/SAVED, propiedad única, procedencia y atribución, copia independiente de recetas públicas, displayName, validaciones de publicación, RecipeAdaptation separada, trazabilidad IA/edición y casos de uso/puertos de aplicación.
+0.5
+24/09/2026
+Se decide PWA desde el MVP (React/Vite responsive, manifest + service worker, sin exigir offline completo). Se planifica Capacitor como evolución para iOS/Android y acceso a APIs nativas reutilizando el mismo frontend.
+0.6
+28/09/2026
+Se cierran access patterns y diseño conceptual DynamoDB: single-table, 3 GSIs, ownership markers, paginación por cursor, transacciones y optimistic locking.
+0.7
+30/09/2026
+Se concreta el esquema físico DynamoDB: atributos por tipo de ítem, proyecciones INCLUDE de GSIs y mapeo de access patterns a operaciones DynamoDB.
+0.8
+01/10/2026
+Se actualizan los tres GSIs para usar claves multiatributo nativas de DynamoDB, eliminando las claves sintéticas concatenadas GSIxPK/GSIxSK. Se mantienen PK/SK sintéticas únicamente en la tabla base para agrupar item collections.
+0.9
+03/10/2026
+Se definen contratos de persistencia/read models y se mapean los casos de uso a operaciones DynamoDB y transacciones. Se separa version (optimistic locking) de contentRevision (vigencia de adaptación), se modela el borrado reanudable ACTIVE/DELETING/DELETED y se fija la necesidad de un provider Terraform compatible con GSIs multiatributo.
+v1.0
+2026-10-03
+UX funcional: mapa de navegación, 11 pantallas/wireframes, estados transversales, permisos y necesidades de API.
+v1.1
+2026-10-03
+Se define el contrato REST v1 con enfoque DDD: commands semánticos, queries orientadas a read models, autenticación Cognito, concurrencia mediante ETag/If-Match, paginación por cursor, Problem Details y mapeo endpoint → caso de uso → persistencia.
+1.2
+03/10/2026
+Arquitectura AWS de ejecución y despliegue: eu-south-2, CloudFront + S3 privado, Cognito, API Gateway HTTP API, Lambda Quarkus Java 21, DynamoDB on-demand, Bedrock, SQS para borrado asíncrono, observabilidad, entornos y guardrails de coste.
+1.3
+05/10/2026
+Estructura del monorepo y backend Maven multi-módulo; separación de núcleo compartido y dos artefactos Lambda (API HTTP y worker de borrado), adapters AWS, frontend, Terraform, OpenAPI, pruebas y reglas para agentes de coding.
+22. Fuentes utilizadas para decisiones técnicas
+Fuente
+Aplicación al documento
+URL
+Schema.org Recipe
+Modelo estándar de receta: ingredientes, instrucciones, raciones y tiempos.
+https://schema.org/Recipe
+Magimix Cook Expert - producto y funciones
+Funciones, accesorios, capacidad y rango de temperatura.
+https://www.magimix.com/en/cooking-food-processor/23-cook-expert.html
+Magimix FAQ Cook Expert
+Temperaturas, velocidades físicas y capacidades máximas.
+https://www.magimix.com/en/faq?category=4
+Manual Cook Expert (copia indexada)
+Tiempo 5 s-4 h y velocidades 0, 1A, 2A, 3-18.
+https://www.manualslib.es/guide/950613/manual-del-robot-de-cocina-cook-expert-de-magimix.html
+Quarkus - AWS Lambda HTTP
+Desarrollo local con mock Lambda, SAM CLI, Java 21 y seguridad Cognito.
+https://quarkus.io/guides/aws-lambda-http
+AWS - DynamoDB Local
+DynamoDB local para desarrollo y pruebas, incluido Docker.
+https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.html
+Amazon Cognito - managed login / PKCE
+OAuth 2.0/OIDC, login gestionado y Authorization Code + PKCE.
+https://docs.aws.amazon.com/cognito/latest/developerguide/using-pkce-in-authorization-code.html
+Vite PWA - Getting Started
+Manifest, service worker e instalación PWA sobre proyectos Vite.
+https://vite-pwa-org.netlify.app/guide/
+Capacitor - documentación oficial
+Runtime nativo multiplataforma que puede incorporarse a una aplicación web existente y acceder a APIs del dispositivo mediante plugins.
+https://capacitorjs.com/docs
+23. Diseño de dominio detallado v1
+Este diseño traduce los requisitos del MVP a conceptos de dominio implementables en Java/Quarkus. La intención es mantener el dominio independiente de AWS, DynamoDB, Cognito y Bedrock. No se introducen entidades, repositorios o servicios sin una regla de negocio que los justifique.
+23.1 Límites del dominio y agregados
+Aggregate root
+Responsabilidad
+Persistencia / acceso
+User
+Perfil público de aplicación: userId y displayName. La identidad y credenciales permanecen en Cognito.
+UserRepository
+Recipe
+Propiedad, lifecycle, visibilidad, contenido culinario, procedencia, versión y reglas de publicación/copia.
+RecipeRepository
+RecipeAdaptation
+Adaptación estructurada de una versión de Recipe a un ApplianceProfile, con trazabilidad IA y edición manual.
+RecipeAdaptationRepository
+Ingredient, RecipeStep, RecipeProvenance, AdaptationStep y los identificadores/medidas se modelarán como Value Objects u objetos internos del agregado. No tendrán repositorio propio en el MVP.
+23.2 Aggregate User
+Elemento
+Tipo conceptual
+Reglas
+UserId
+Value Object
+Identificador estable derivado del subject de Cognito; no expone email.
+DisplayName
+Value Object
+Obligatorio para publicar. Debe ser válido para uso público; en el MVP no se exige que sea único, por lo que las URLs públicas no dependerán de él.
+Email
+Fuera del dominio público
+Cognito lo gestiona para login/verificación. No se incluye en DTOs públicos.
+AccountStatus
+Enum opcional
+ACTIVE/DELETING si la eliminación asíncrona lo necesita; no es obligatorio para el primer vertical slice.
+23.3 Aggregate Recipe
+Campo / componente
+Tipo propuesto
+Obligatoriedad / semántica
+recipeId
+RecipeId
+Siempre.
+ownerId
+UserId
+Siempre; único propietario.
+lifecycle
+RecipeLifecycle {DRAFT, SAVED}
+DRAFT admite incompletitud; SAVED representa receta confirmada.
+visibility
+RecipeVisibility {PRIVATE, PUBLIC}
+PRIVATE por defecto. UNLISTED queda reservado para futuro.
+title
+RecipeTitle
+Puede faltar/ser provisional en DRAFT; obligatorio en SAVED publicable.
+ingredients
+List<Ingredient>
+Puede ser incompleta en DRAFT; al menos uno válido para publicar.
+steps
+List<RecipeStep>
+Puede ser incompleta en DRAFT; al menos uno válido para publicar.
+servings
+Servings?
+Opcional en MVP.
+prepTime/cookTime/totalTime
+Duration?
+Opcionales.
+notes
+String?
+Opcional.
+provenance
+RecipeProvenance
+Siempre presente conceptualmente; validación más estricta al publicar.
+rawText
+RawRecipeText?
+Dato técnico; no se requiere en vistas públicas ni UI posterior.
+version
+RecipeVersion
+Token de concurrencia optimista. Se incrementa ante cualquier modificación persistida de Recipe/META que pueda competir con otra escritura.
+contentRevision
+RecipeContentRevision
+Se incrementa solo cuando cambia contenido culinario que puede afectar a una adaptación: título, ingredientes, pasos, raciones, tiempos o notas.
+publishedAt
+Instant?
+Se asigna al publicar; se elimina o conserva como histórico técnico al despublicar según repositorio.
+createdAt/updatedAt
+Instant
+Auditoría técnica.
+23.4 Value Objects de Recipe
+Value Object
+Contenido
+Reglas principales
+Ingredient
+rawText, name?, quantity?, unit?, notes?
+Conserva rawText; campos estructurados pueden faltar hasta corrección.
+RecipeStep
+order, instruction
+order > 0; instruction no vacío para considerarse paso válido.
+RecipeProvenance
+type + datos de fuente/copia
+ORIGINAL, EXTERNAL o INTERNAL_COPY; no se borra al copiar.
+ExternalSource
+url, sourceName?, sourceAuthor?
+URL obligatoria para publicar una receta EXTERNAL.
+InternalCopySource
+copiedFromRecipeId, copiedFromOwnerId/displayName, inheritedSource?
+Snapshot de atribución; no crea dependencia de ciclo de vida con la original.
+RecipeVersion
+entero positivo
+Entero positivo usado para optimistic locking; incrementa ante cualquier escritura sobre Recipe/META.
+RecipeContentRevision
+entero positivo
+Revisión del contenido culinario; permite saber si una RecipeAdaptation sigue basada en el mismo contenido.
+23.5 Invariantes de Recipe
+Una Recipe tiene exactamente un ownerId.
+Una Recipe nueva comienza PRIVATE.
+Un DRAFT nunca puede ser PUBLIC.
+Solo el owner puede modificar contenido, borrar o cambiar visibilidad.
+PublishRecipe solo es válido para lifecycle=SAVED y cuando se cumplen las reglas mínimas de calidad.
+Una receta EXTERNAL no puede publicarse sin sourceUrl.
+Una INTERNAL_COPY conserva la atribución/origen recibido al copiar, incluso si la receta original desaparece.
+Editar contenido relevante incrementa RecipeVersion y puede volver STALE la adaptación asociada a la versión anterior.
+Convertir PUBLIC→PRIVATE no borra la receta ni sus adaptaciones; solo retira acceso público.
+Una copia realizada desde catálogo es una Recipe nueva e independiente; nunca se sincroniza automáticamente con la original.
+23.6 Política mínima de publicación
+La publicación se modelará como una operación de dominio, no como un setter directo de visibility.
+Validación
+Regla MVP
+Lifecycle
+Debe ser SAVED.
+Título
+No vacío tras trim.
+Ingredientes
+Al menos un ingrediente considerado válido.
+Pasos
+Al menos un paso considerado válido.
+Autor
+El User asociado debe disponer de displayName válido.
+Procedencia ORIGINAL
+No requiere fuente externa.
+Procedencia EXTERNAL
+sourceUrl obligatoria.
+Procedencia INTERNAL_COPY
+Referencia de origen interno obligatoria; conserva fuente heredada si existe.
+Adaptación Magimix
+No es obligatoria para publicar.
+Raciones / tiempos / foto / categorías
+No obligatorios en el MVP.
+23.7 Aggregate RecipeAdaptation
+Campo / componente
+Tipo propuesto
+Regla
+adaptationId
+AdaptationId
+Siempre.
+recipeId
+RecipeId
+Siempre.
+sourceContentRevision
+RecipeContentRevision
+Revisión exacta del contenido culinario utilizada para generar/adaptar.
+appliance
+ApplianceId/enum
+MAGIMIX_COOK_EXPERT en el MVP.
+steps
+List<AdaptationStep>
+Plan estructurado y validado.
+status
+AdaptationStatus
+ACTIVE o STALE; FAILED puede existir como resultado técnico, no necesariamente persistido como adaptación válida.
+generatedByAi
+boolean
+true para generación inicial del MVP.
+editedByUser
+boolean
+Se vuelve true tras la primera edición manual.
+model/provider
+AiModelRef
+Trazabilidad del modelo/proveedor.
+generatedAt/updatedAt
+Instant
+Auditoría.
+AdaptationStep
+Contenido
+Identidad/orden
+order
+Texto visible
+instruction
+Parámetros
+durationSeconds?, temperatureC?, speed?, accessory?
+Trazabilidad
+generatedByAi, userEdited
+Seguridad
+warnings? / validation status si el validador necesita explicarlo
+23.8 Invariantes de RecipeAdaptation
+No se persiste como ACTIVE una adaptación con parámetros que violen el ApplianceProfile.
+Una adaptación queda asociada a la RecipeVersion con la que se creó.
+Si la Recipe cambia de versión, la adaptación previa puede marcarse STALE; consultarla no provoca automáticamente una llamada al LLM.
+En el MVP existe como máximo una adaptación ACTIVE para MAGIMIX_COOK_EXPERT por Recipe.
+Editar manualmente una adaptación mantiene generatedByAi=true y establece editedByUser=true; no reescribe su procedencia.
+RegenerateMagimixAdaptation sustituye la adaptación activa del MVP después de validar correctamente el nuevo resultado.
+23.9 Perfil de electrodoméstico
+ApplianceProfile no se persistirá inicialmente como entidad de negocio editable. Será una definición versionada del dominio/configuración que el servicio de validación consulta. Esto evita introducir CRUD de electrodomésticos antes de necesitarlo.
+Concepto
+Responsabilidad
+ApplianceProfile
+Describe capacidades, límites, velocidades, temperaturas, accesorios y operaciones permitidas.
+MagimixCookExpertProfile
+Implementación/perfil inicial del MVP.
+AdaptationValidator
+Comprueba que un CookingPlan/RecipeAdaptation cumple el perfil antes de activarlo.
+24. Casos de uso de aplicación
+Los casos de uso viven en la capa application. Orquestan agregados y puertos, pero no contienen detalles de API Gateway, DynamoDB, Cognito o Bedrock. Cada caso de uso tendrá un Command/Input y un Result/Output explícitos.
+24.1 Usuarios
+Caso de uso
+Input principal
+Resultado
+Puertos principales
+RegisterUser
+email, password, displayName
+registro iniciado / userId
+IdentityProvider, UserRepository
+VerifyEmail
+verification data
+cuenta verificada
+IdentityProvider
+LoginUser
+credenciales / flujo Cognito
+sesión/tokens gestionados externamente
+IdentityProvider / frontend
+RecoverPassword
+email
+flujo de recuperación iniciado
+IdentityProvider
+UpdateDisplayName
+actorUserId, newDisplayName
+User actualizado
+UserRepository
+DeleteAccount
+actorUserId
+cuenta eliminada/retirada
+IdentityProvider, UserRepository, RecipeRepository
+24.2 Recetas propias
+Caso de uso
+Input
+Reglas clave
+Resultado
+CreateRecipeFromText
+actorUserId, rawText, provenance draft
+Solo usuario autenticado; parser devuelve estructura parcial
+Recipe DRAFT + preview
+ConfirmRecipe
+actorUserId, recipeId, contenido corregido
+Owner; estructura mínima para SAVED
+Recipe SAVED+PRIVATE
+GetRecipe
+actorUserId, recipeId
+Owner para acceso privado
+Recipe detail
+UpdateRecipe
+actorUserId, recipeId, cambios
+Owner; incrementa version si cambia contenido relevante
+Recipe actualizada
+DeleteRecipe
+actorUserId, recipeId
+Owner
+Recipe eliminada; política sobre adaptación asociada
+ListMyPrivateRecipes
+actorUserId, cursor
+Owner
+Página de PRIVATE
+ListMyPublicRecipes
+actorUserId, cursor
+Owner
+Página de PUBLIC
+PublishRecipe
+actorUserId, recipeId
+Owner + PublicationPolicy
+Recipe PUBLIC + publishedAt
+UnpublishRecipe
+actorUserId, recipeId
+Owner
+Recipe PRIVATE; retirada inmediata del catálogo
+24.3 Catálogo y procedencia
+Caso de uso
+Input
+Reglas
+Resultado
+ListLatestPublicRecipes
+cursor/limit
+Solo PUBLIC; orden descendente por publishedAt
+Página pública
+ListPublicRecipesByAuthor
+userId público, cursor
+Solo PUBLIC
+Página pública del autor
+GetPublicRecipe
+recipeId
+Recipe.visibility == PUBLIC
+Detalle público + atribución
+CopyPublicRecipeToMyRecipes
+actorUserId, sourceRecipeId
+Origen PUBLIC; crea nuevo RecipeId y owner; snapshot independiente
+Nueva Recipe SAVED+PRIVATE con INTERNAL_COPY
+24.4 Adaptación Magimix
+Caso de uso
+Input
+Secuencia principal
+Resultado
+GenerateMagimixAdaptation
+actorUserId, recipeId
+Load Recipe -> ownership -> AI port -> schema -> validator -> persist
+RecipeAdaptation ACTIVE
+GetRecipeAdaptation
+actorUserId/public context, recipeId
+Respeta visibilidad de Recipe; no llama al modelo
+Adaptación activa o ausencia
+UpdateRecipeAdaptation
+actorUserId, recipeId, editedSteps
+Owner -> validate profile -> editedByUser=true -> persist
+Adaptación actualizada
+RegenerateMagimixAdaptation
+actorUserId, recipeId
+Owner -> nueva llamada IA -> validar -> sustituir activa
+Nueva adaptación ACTIVE
+24.5 Commands y Results propuestos
+Caso
+Command (conceptual)
+Result (conceptual)
+CreateRecipeFromText
+CreateRecipeFromTextCommand(actorUserId, rawText, sourceHint?)
+RecipeDraftResult(recipe, parsingWarnings)
+ConfirmRecipe
+ConfirmRecipeCommand(actorUserId, recipeId, recipeData, provenance)
+RecipeResult(recipe)
+UpdateRecipe
+UpdateRecipeCommand(actorUserId, recipeId, expectedVersion, changes)
+RecipeResult(recipe)
+PublishRecipe
+PublishRecipeCommand(actorUserId, recipeId, expectedVersion)
+PublishRecipeResult(recipe, publicUrl/id)
+CopyPublicRecipeToMyRecipes
+CopyPublicRecipeCommand(actorUserId, sourceRecipeId)
+RecipeResult(newPrivateRecipe)
+GenerateMagimixAdaptation
+GenerateAdaptationCommand(actorUserId, recipeId, expectedRecipeVersion)
+AdaptationResult(adaptation, warnings)
+UpdateRecipeAdaptation
+UpdateAdaptationCommand(actorUserId, recipeId, adaptationId, steps)
+AdaptationResult(adaptation)
+expectedVersion se propone para optimistic locking y para evitar que una edición sobrescriba otra silenciosamente. Es una decisión técnica coherente con el campo version de Recipe; DynamoDB puede implementarlo después con conditional writes.
+25. Puertos de la arquitectura hexagonal
+Puerto
+Dirección
+Responsabilidad
+RecipeRepository
+outbound
+get/save/delete; listByOwnerAndVisibility; listLatestPublic; listPublicByAuthor.
+RecipeAdaptationRepository
+outbound
+getActiveByRecipeAndAppliance; save/replace; deleteByRecipe si aplica.
+UserRepository
+outbound
+get/save/update displayName; resolver autor público.
+IdentityProvider
+outbound
+Operaciones necesarias contra Cognito que no queden enteramente en frontend/managed login.
+RecipeTextParser
+outbound
+Convierte rawText a estructura candidata + warnings. Implementable con IA, pero sustituible por fake en tests.
+RecipeAdaptationGenerator
+outbound
+Genera CookingPlan/RecipeAdaptation candidata para un ApplianceProfile.
+ApplianceProfileProvider
+outbound/domain service
+Obtiene perfil Magimix versionado. Puede ser implementación en memoria/configuración.
+Clock
+outbound
+Proporciona Instant reproducible en tests.
+IdGenerator
+outbound
+Genera RecipeId/AdaptationId sin acoplar dominio a UUID estático.
+25.1 Servicios/políticas de dominio
+Componente
+Cuándo usarlo
+Por qué no pertenece a infraestructura
+RecipePublicationPolicy
+PublishRecipe
+Contiene reglas de calidad/procedencia necesarias para exponer una receta.
+RecipeCopyFactory
+CopyPublicRecipeToMyRecipes
+Crea snapshot independiente conservando lineage/provenance correctamente.
+AdaptationValidator
+Generar/editar/regenerar adaptación
+Valida parámetros contra capacidades físicas del ApplianceProfile.
+25.2 Qué NO modelar todavía
+No crear Category, Tag, Classifier, PantryItem, ShoppingList, MealPlan o Recommendation en el dominio del MVP.
+No crear repositorios para Ingredient o RecipeStep: forman parte de Recipe.
+No crear un microservicio por agregado o por endpoint.
+No introducir Domain Event Bus/EventBridge solo por patrón arquitectónico. Si en el futuro aparece procesamiento asíncrono real, se incorporará entonces.
+No modelar múltiples versiones históricas de RecipeAdaptation todavía; solo estado activo y trazabilidad mínima.
+No implementar UNLISTED todavía, aunque RecipeVisibility deberá poder ampliarse sin migraciones conceptuales complejas.
+26. Transiciones y autorización
+Operación
+Estado inicial
+Estado final
+Actor autorizado
+Crear desde texto
+-
+DRAFT + PRIVATE
+Usuario autenticado
+Confirmar
+DRAFT + PRIVATE
+SAVED + PRIVATE
+Owner
+Publicar
+SAVED + PRIVATE
+SAVED + PUBLIC
+Owner
+Editar receta pública
+SAVED + PUBLIC
+SAVED + PUBLIC (version++)
+Owner
+Despublicar
+SAVED + PUBLIC
+SAVED + PRIVATE
+Owner
+Copiar pública
+Recipe ajena PUBLIC
+Nueva SAVED + PRIVATE
+Usuario autenticado
+Eliminar
+DRAFT/SAVED, PRIVATE/PUBLIC
+Eliminada
+Owner
+Generar adaptación
+SAVED (PRIVATE/PUBLIC)
+Recipe sin cambio + Adaptation ACTIVE
+Owner
+Editar adaptación
+Adaptation ACTIVE
+ACTIVE + editedByUser
+Owner
+Regenerar adaptación
+ACTIVE/STALE/ausente
+Nueva ACTIVE
+Owner
+27. Consecuencias para persistencia derivadas del dominio
+El dominio anterior define los patrones de acceso que la persistencia debe soportar. Estos access patterns fueron la entrada utilizada para el diseño DynamoDB que se concreta en los apartados 28 y 29; el modelo de dominio permanece independiente de esa decisión de infraestructura.
+Obtener Recipe por recipeId y comprobar owner/visibility.
+Listar recetas de un owner separadas por PRIVATE/PUBLIC y paginadas.
+Listar últimas Recipe PUBLIC por publishedAt sin Scan.
+Listar Recipe PUBLIC de un autor/userId público estable sin Scan.
+Obtener RecipeAdaptation activa por recipeId + appliance.
+Guardar Recipe con optimistic locking mediante version.
+Resolver User/userId y displayName para autoría pública.
+Eliminar/retirar recetas de un usuario cuando elimina la cuenta.
+Los apartados siguientes traducen estos access patterns a DynamoDB, primero a nivel conceptual y después a un esquema físico concreto de ítems, PK/SK y GSIs.
+28. Diseño conceptual de DynamoDB
+Este apartado traduce los casos de uso y patrones de acceso ya definidos a un diseño conceptual de persistencia en Amazon DynamoDB. La propuesta del MVP utiliza una única tabla, varios tipos de ítem y tres Global Secondary Indexes (GSIs). El objetivo es resolver las consultas del producto sin usar Scan en los flujos normales.
+28.1 Qué es un GSI
+GSI significa Global Secondary Index. Es un índice adicional sobre una tabla DynamoDB que permite consultar los mismos ítems mediante otro esquema de claves. DynamoDB admite claves multiatributo en los GSIs: la partition key y la sort key del índice pueden estar compuestas por hasta cuatro atributos naturales cada una. Esto evita concatenar manualmente valores en claves sintéticas cuando el patrón de acceso ya se expresa con atributos del dominio.
+DynamoDB no funciona como una base de datos relacional en la que se hacen consultas arbitrarias sobre cualquier columna. Por eso se diseñan previamente los patrones de acceso y se crean índices para las consultas que deben ser eficientes.
+Tabla principalPK = RECIPE#R1SK = METAGSI público (multiatributo)Partition key: visibility = PUBLICSort key: publishedAt = 2026-09-28T18:00:00Z, recipeId = R1
+La receta sigue almacenada una sola vez. El GSI no crea una segunda receta independiente: mantiene una vista indexada de determinados atributos para permitir otra forma de localizar y ordenar el mismo ítem.
+28.2 Access patterns del MVP
+ID
+Consulta
+Orden / requisito
+AP-01
+Obtener usuario por userId
+Acceso directo
+AP-02
+Resolver username → userId
+Acceso directo
+AP-03
+Obtener receta por recipeId
+Acceso directo
+AP-04
+Obtener receta + adaptación Magimix activa
+Una sola Query por partición
+AP-05
+Listar borradores propios
+updatedAt DESC
+AP-06
+Listar recetas privadas propias
+updatedAt DESC
+AP-07
+Listar recetas públicas propias
+updatedAt DESC
+AP-08
+Listar últimas recetas públicas globales
+publishedAt DESC
+AP-09
+Listar recetas públicas de un usuario
+publishedAt DESC
+AP-10
+Copiar receta pública a Mis recetas
+Conservar atribución como snapshot
+AP-11
+Eliminar receta y su adaptación
+Eliminación conjunta
+AP-12
+Encontrar todas las recetas de un usuario al borrar cuenta
+Sin Scan
+AP-13
+Cambiar username manteniendo unicidad
+Operación atómica
+AP-14
+Actualizar receta con optimistic locking
+Comprobar version
+AP-15
+Publicar / despublicar receta
+Entrar o salir de índices públicos
+Supuestos de volumen del MVP: tráfico bajo/moderado y menos de 1.000 recetas por usuario. La paginación estándar será de 20 elementos mediante cursor, no mediante offset numérico.
+28.3 Tabla principal y tipos de ítem
+Tabla propuesta: recipes-app
+Tabla basePK / SKLos GSIs no requieren atributos sintéticos GSIxPK/GSIxSK. Reutilizan atributos naturales ya presentes en Recipe: ownerId, lifecycle, visibility, updatedAt, publishedAt y recipeId.
+Los GSIs se construyen sobre atributos naturales del ítem. GSI1 indexa todos los Recipe/META porque todos disponen de ownerId, lifecycle, visibility, updatedAt y recipeId. GSI2 y GSI3 requieren publishedAt además de los restantes atributos de clave; en el MVP publishedAt solo está presente mientras la receta está PUBLIC, por lo que las recetas privadas o borradores no aparecen en los índices públicos.
+28.4 User y resolución de username
+PK = USER#<userId>SK = PROFILE
+{  "entityType": "USER",  "userId": "U1",  "username": "agustin",  "displayName": "Agustín",  "status": "ACTIVE",  "deletedAt": null}
+El email de autenticación se mantiene en Cognito como fuente de verdad y no se duplica en DynamoDB durante el MVP. La aplicación guarda únicamente la identidad de producto necesaria: userId, username, displayName y estado de la cuenta.
+Para resolver una URL legible como /@agustin se añade un ítem de lookup:
+PK = USERNAME#agustinSK = LOOKUPuserId = U1
+El username es único. Su creación usa una condición de no existencia. Un cambio de username se realiza de forma transaccional: se elimina el alias anterior, se reserva el nuevo y se actualiza el perfil. En el MVP la URL antigua deja de resolver; redirects de usernames históricos quedan fuera de alcance.
+28.5 Recipe y RecipeAdaptation en la misma partición
+PK = RECIPE#R1SK = META
+{  "entityType": "RECIPE",  "recipeId": "R1",  "ownerId": "U1",  "lifecycle": "SAVED",  "visibility": "PRIVATE",  "title": "Lentejas con verduras",  "ingredients": [...],  "steps": [...],  "provenance": {...},  "hasActiveAdaptation": true,  "version": 7,  "contentRevision": 4,  "createdAt": "...",  "updatedAt": "..."}
+PK = RECIPE#R1SK = ADAPTATION#MAGIMIX_COOK_EXPERT
+{  "entityType": "RECIPE_ADAPTATION",  "appliance": "MAGIMIX_COOK_EXPERT",  "steps": [...],  "sourceContentRevision": 4,  "version": 2}
+Una Query por PK = RECIPE#R1 recupera META y la adaptación activa en una sola operación lógica. La receta mantiene además hasActiveAdaptation para que los listados puedan mostrar un indicador Magimix sin cargar la adaptación completa.
+Detección de adaptación obsoleta. RecipeAdaptation guarda sourceContentRevision. Si Recipe.contentRevision cambia y deja de coincidir, la adaptación se considera STALE y se ofrece regeneración sin eliminarla automáticamente. Cambios como publicar/despublicar no incrementan contentRevision y, por tanto, no invalidan una adaptación correcta.
+28.6 GSI1 - Mis recetas
+Resuelve las tres vistas propias, ordenadas por updatedAt descendente: borradores, privadas y públicas.
+GSI1 usa claves multiatributo.Partition key: ownerId + lifecycle + visibilitySort key: updatedAt + recipeIdVistas:Borradores → ownerId=U1, lifecycle=DRAFT, visibility=PRIVATEPrivadas → ownerId=U1, lifecycle=SAVED, visibility=PRIVATEPúblicas → ownerId=U1, lifecycle=SAVED, visibility=PUBLIC
+Ejemplo: para listar privadas del usuario U1 se consulta GSI1 indicando todos los atributos de su partition key: ownerId=U1, lifecycle=SAVED y visibility=PRIVATE. La sort key empieza por updatedAt, por lo que ScanIndexForward=false devuelve primero las recetas actualizadas más recientemente.
+28.7 GSI2 - Últimas recetas públicas globales
+GSI2 usa claves multiatributo.Partition key: visibilitySort key: publishedAt + recipeIdConsulta del feed: visibility=PUBLIC, orden descendente por publishedAt.
+Solo las recetas PUBLIC tienen publishedAt en el MVP. Al publicar se establece publishedAt; al volver a PRIVATE se elimina ese atributo. Como GSI2 necesita visibility + publishedAt + recipeId para formar su clave completa, la receta entra o sale automáticamente del índice público sin mantener campos GSI sintéticos.
+28.8 GSI3 - Recetas públicas de un autor
+GSI3 usa claves multiatributo.Partition key: ownerId + visibilitySort key: publishedAt + recipeIdConsulta de perfil: ownerId=U1 y visibility=PUBLIC, orden descendente por publishedAt.
+Este índice alimenta /@username y ordena las recetas públicas de un autor por fecha de publicación. Se mantiene separado de GSI1 porque Mis recetas se ordena por updatedAt y el perfil público por publishedAt.
+28.9 Marcadores de propiedad
+Para localizar todas las recetas de un usuario al eliminar su cuenta, sin recorrer la tabla completa, se crea un pequeño ítem de relación por receta:
+PK = USER#U1SK = OWNED_RECIPE#R1recipeId = R1
+Al crear una receta se escriben de forma atómica el META de Recipe y el marcador OWNED_RECIPE. Al borrar la cuenta, una Query sobre USER#U1 con begins_with(SK, "OWNED_RECIPE#") devuelve todas sus recetas para eliminarlas físicamente, mientras el perfil del usuario queda en borrado lógico.
+28.10 Escrituras atómicas y optimistic locking
+Las operaciones que deben modificar varios ítems de forma indivisible usarán transacciones DynamoDB. Ejemplos: crear Recipe + ownership marker, cambiar username, o determinadas operaciones de borrado/publicación cuando impliquen más de un ítem.
+Recipe usa version para optimistic locking. Una actualización enviada con expectedVersion = 7 solo se acepta si el valor almacenado sigue siendo 7; si otro proceso ya lo cambió, la escritura falla en vez de sobrescribir silenciosamente la actualización previa.
+Cliente lee: version = 7UPDATE RecipeIF version = 7SET version = 8Si la versión actual ya es 8 → conflicto, no se sobrescribe.
+28.11 Paginación
+Las listas se paginan por cursor usando LastEvaluatedKey. El API no expone page=1, page=2, etc. La respuesta devuelve un nextCursor opaco para solicitar el siguiente bloque.
+{  "items": [...],  "nextCursor": "<cursor-opaco>"}
+Tamaño inicial de página: 20 recetas.
+28.12 Copias y atribución
+Una receta copiada desde una receta pública recibe un recipeId nuevo y es independiente del original. Se conserva un snapshot de la atribución y la procedencia para que la referencia no dependa de que el autor mantenga su username o su cuenta.
+provenance = {  type: INTERNAL_COPY,  copiedFromRecipeId: "R1",  copiedFromOwnerId: "U1",  authorSnapshot: {    displayName: "Araceli",    username: "araceli"  },  originalSource: {...}}
+28.13 Consistencia y autorización
+Los GSIs pueden reflejar una escritura con un pequeño retraso. Por ello, los índices se usan para descubrir/listar recetas, pero la autorización final para devolver una receta se decide siempre leyendo el estado canónico de Recipe en la tabla principal.
+El índice todavía lista R1 como PUBLIC          ↓Se lee RECIPE#R1 / META          ↓visibility = PRIVATE          ↓NO devolver contenido público
+Esto evita que la consistencia eventual de un índice se convierta en un problema de autorización.
+28.14 Resumen del modelo DynamoDB del MVP
+Una tabla DynamoDBUSER#U1       PROFILEUSER#U1       OWNED_RECIPE#R1USER#U1       OWNED_RECIPE#R2USERNAME#agustin   LOOKUPRECIPE#R1      METARECIPE#R1      ADAPTATION#MAGIMIX_COOK_EXPERTRECIPE#R2      META3 GSIs multiatributo:GSI1 → ownerId + lifecycle + visibility / updatedAt + recipeIdGSI2 → visibility / publishedAt + recipeIdGSI3 → ownerId + visibility / publishedAt + recipeId
+No se añade ningún otro índice en el MVP. El apartado 29 define el esquema exacto de atributos y proyecciones de cada GSI y mapea los access patterns a operaciones DynamoDB concretas.
+29. Esquema físico detallado de DynamoDB
+Este apartado concreta el diseño conceptual anterior en los tipos de ítem y atributos que se persistirán durante el MVP. La intención es mantener las lecturas de detalle en la tabla base y usar los GSIs únicamente como read models ligeros para listados.
+29.1 Convenciones de claves y fechas
+PK y SK son atributos String. Los prefijos RECIPE#, USER#, USERNAME#, OWNED_RECIPE# y ADAPTATION# son convenciones de la aplicación; DynamoDB no les asigna semántica especial.
+Las fechas se almacenan en UTC con formato ISO-8601 estable. En los GSIs multiatributo, updatedAt o publishedAt se colocan como primer atributo de la sort key y recipeId como segundo atributo de desempate. No es necesario concatenarlos manualmente en una única cadena.
+GSI1 ya no necesita un atributo derivado state. La partition key multiatributo utiliza directamente ownerId, lifecycle y visibility. Esto mantiene el modelo alineado con el dominio y evita construir o mantener strings sintéticos para el índice.
+29.2 Ítem User/Profile
+Atributo
+Ejemplo
+Uso
+PK
+USER#U1
+Agrupa datos del usuario.
+SK
+PROFILE
+Identifica el perfil principal.
+entityType
+USER
+Discriminador técnico.
+userId
+U1
+Identificador interno estable; alineado con la identidad de Cognito.
+username
+agustin
+Alias público mutable y único.
+displayName
+Agustín
+Nombre visible; no necesita ser único.
+status
+ACTIVE
+ACTIVE, DELETING o DELETED. DELETING bloquea nuevas mutaciones durante el borrado de cuenta.
+version
+3
+Optimistic locking del perfil si se edita.
+createdAt / updatedAt
+2026-09-30T20:00:00Z
+Auditoría técnica.
+deletedAt
+null
+Fecha de borrado lógico cuando aplique.
+El email de login permanece en Cognito durante el MVP. No se duplica en DynamoDB porque no participa en ningún access pattern de producto y Cognito ya es la fuente de verdad de autenticación.
+29.3 Ítem Username lookup
+Atributo
+Ejemplo
+Uso
+PK
+USERNAME#agustin
+Lookup directo por alias normalizado.
+SK
+LOOKUP
+Tipo de registro.
+entityType
+USERNAME_LOOKUP
+Discriminador técnico.
+userId
+U1
+Usuario propietario del alias.
+createdAt
+2026-09-30T20:00:00Z
+Auditoría técnica.
+El username se normaliza de forma canónica antes de construir la PK, al menos con trim y lowercase. La validación exacta de caracteres se cerrará al diseñar la API. El cambio de username se hace con TransactWriteItems para reservar el nuevo alias, liberar el anterior y actualizar PROFILE como una sola operación lógica.
+29.4 Ítem Recipe/META
+Grupo
+Atributos principales
+Clave
+PK=RECIPE#R1; SK=META; entityType=RECIPE; recipeId=R1
+Propiedad
+ownerId
+Estado
+lifecycle, visibility
+Contenido
+title, servings?, prepTimeMinutes?, cookTimeMinutes?, ingredients[], steps[]
+Procedencia
+provenance, rawText (técnico)
+Adaptación
+hasActiveAdaptation
+Concurrencia
+version, contentRevision
+Fechas
+createdAt, updatedAt, publishedAt?
+Índices
+Los GSIs reutilizan atributos naturales de Recipe: ownerId, lifecycle, visibility, updatedAt, publishedAt y recipeId. No se guardan GSI1PK/GSI1SK/GSI2PK/... sintéticos; publishedAt solo está presente mientras PUBLIC.
+Ingredientes y pasos se mantienen embebidos en META porque forman parte del agregado Recipe y normalmente se leen y actualizan junto con él. Si en el futuro un documento se acercase al límite de tamaño de item de DynamoDB, se aplicaría vertical partitioning; las imágenes nunca se guardarían como binario dentro de este item, sino como referencias a S3.
+29.5 Ítem RecipeAdaptation
+Atributo
+Ejemplo / propósito
+PK
+RECIPE#R1
+SK
+ADAPTATION#MAGIMIX_COOK_EXPERT
+entityType
+RECIPE_ADAPTATION
+adaptationId
+Identificador propio del agregado.
+recipeId
+R1
+appliance
+MAGIMIX_COOK_EXPERT
+sourceContentRevision
+Revisión de contenido de Recipe usada para generar la adaptación.
+version
+Optimistic locking de la adaptación.
+steps[]
+Pasos estructurados, incluyendo origen IA y flag userEdited.
+generationMetadata
+provider/model/promptVersion para trazabilidad técnica.
+createdAt / updatedAt
+Auditoría técnica.
+En el MVP existe como máximo una adaptación activa por appliance, por lo que regenerar sustituye el item actual. Si recipe.contentRevision deja de coincidir con sourceContentRevision, la aplicación trata la adaptación como STALE sin eliminarla.
+29.6 Ítem Ownership marker
+Atributo
+Ejemplo / propósito
+PK
+USER#U1
+SK
+OWNED_RECIPE#R1
+entityType
+OWNED_RECIPE
+recipeId
+R1
+createdAt
+Auditoría técnica mínima.
+Este item es deliberadamente pequeño. Su función es poder enumerar de forma consistente todas las recetas propiedad de un usuario, especialmente para el borrado físico de recetas tras el borrado lógico de la cuenta.
+29.7 Proyección de los GSIs
+Se propone ProjectionType=INCLUDE en los tres GSIs. Las claves de la tabla y los atributos que forman la clave multiatributo del índice se proyectan automáticamente; añadimos solo los campos necesarios para pintar listados. El detalle completo se recupera después desde RECIPE#<id>/META.
+Índice
+Clave
+Atributos INCLUDE
+Uso
+GSI1
+PK: ownerId + lifecycle + visibilitySK: updatedAt + recipeId
+recipeId, title, lifecycle, visibility, updatedAt, hasActiveAdaptation
+Mis borradores / privadas / públicas.
+GSI2
+PK: visibilitySK: publishedAt + recipeId
+recipeId, title, ownerId, publishedAt, hasActiveAdaptation
+Últimas públicas globales.
+GSI3
+PK: ownerId + visibilitySK: publishedAt + recipeId
+recipeId, title, publishedAt, hasActiveAdaptation
+Públicas de un autor.
+En el feed global GSI2 devuelve ownerId. Para mostrar displayName/username se hace un BatchGet de los perfiles de autores únicos de la página. Esto evita copiar esos datos en cada receta y evita inconsistencias cuando el usuario cambia su nombre o username.
+29.8 Ejemplo completo de Recipe pública
+PK          = RECIPE#R1SK          = METAentityType = RECIPErecipeId   = R1ownerId    = U1lifecycle  = SAVEDvisibility = PUBLICtitle      = Lentejas con verdurasversion    = 7updatedAt  = 2026-09-30T20:15:00ZpublishedAt= 2026-09-30T19:00:00ZGSI1 key  partition: ownerId=U1 + lifecycle=SAVED + visibility=PUBLIC  sort:      updatedAt=2026-09-30T20:15:00Z + recipeId=R1GSI2 key  partition: visibility=PUBLIC  sort:      publishedAt=2026-09-30T19:00:00Z + recipeId=R1GSI3 key  partition: ownerId=U1 + visibility=PUBLIC  sort:      publishedAt=2026-09-30T19:00:00Z + recipeId=R1
+El mismo ítem aparece en tres vistas indexadas distintas porque necesitamos tres preguntas/ordenaciones diferentes. Si pasa a PRIVATE, lifecycle/visibility hacen que GSI1 lo sitúe en la vista privada; además se elimina publishedAt, por lo que deja de cumplir las claves completas de GSI2 y GSI3 y desaparece de los índices públicos.
+29.9 Mapeo de access patterns a operaciones DynamoDB
+Caso
+Operación principal
+Obtener perfil
+GetItem USER#U1 / PROFILE
+Resolver /@username
+GetItem USERNAME#<username> / LOOKUP
+Obtener solo Recipe
+GetItem RECIPE#R1 / META
+Obtener Recipe + adaptación
+Query PK=RECIPE#R1
+Mis recetas por estado
+Query GSI1; especificar ownerId + lifecycle + visibility según la vista; orden DESC por updatedAt; cursor
+Últimas públicas
+Query GSI2; visibility=PUBLIC; orden DESC por publishedAt; cursor
+Públicas de autor
+Query GSI3; ownerId=U1 + visibility=PUBLIC; orden DESC por publishedAt; cursor
+Crear Recipe
+TransactWrite: Recipe META + Ownership marker
+Actualizar Recipe
+UpdateItem con ConditionExpression version=expectedVersion
+Copiar pública
+Leer original + TransactWrite nueva Recipe/marker y comprobar que original sigue PUBLIC
+Eliminar Recipe
+Eliminar META, adaptación y Ownership marker
+Cambiar username
+TransactWrite sobre alias antiguo/nuevo + PROFILE
+29.10 Decisiones deliberadas y límites del MVP
+GSI2 agrupa el feed global bajo el único valor de partition key visibility=PUBLIC. A gran escala ese valor podría concentrar demasiado tráfico en una partición caliente; con el volumen previsto para el MVP es una simplificación consciente. Si el tráfico creciera, se podría introducir sharding/bucketing del feed y combinar resultados en aplicación.
+Las consultas sobre GSIs son eventualmente consistentes. La autorización nunca confía exclusivamente en el índice: antes de entregar el detalle de una receta pública se valida el item canónico META de la tabla base.
+No se crea un GSI para búsquedas por título, categorías o ingredientes porque esos access patterns están fuera del MVP. Cuando entren en alcance se evaluará si DynamoDB sigue siendo suficiente o si conviene añadir una capacidad de búsqueda específica.
+29.11 Resultado de esta fase
+Con esta definición quedan cerrados el esquema físico inicial, los tres índices y las proyecciones necesarias para el MVP. El siguiente paso de diseño será mapear las operaciones de persistencia a repositorios/adaptadores Quarkus y cerrar la arquitectura AWS de ejecución y despliegue antes de crear el repositorio de código.
+Referencias AWS para esta decisión
+Amazon DynamoDB - Data modeling foundations / item collections and single-table design.
+Amazon DynamoDB - Best practices for using sort keys to organize data.
+Amazon DynamoDB - Query API and pagination with LastEvaluatedKey.
+Amazon DynamoDB - Optimistic locking with version number.
+Amazon DynamoDB - Secondary index projection types (KEYS_ONLY, INCLUDE, ALL).Amazon DynamoDB - Multi-attribute keys pattern for Global Secondary Indexes (hasta cuatro atributos por partition key y cuatro por sort key).
+30. Contratos de persistencia y operaciones por caso de uso
+Este apartado traduce el modelo físico de DynamoDB a puertos de arquitectura hexagonal y a operaciones concretas. La capa de aplicación no conocerá clases de AWS, nombres de índices, LastEvaluatedKey ni expresiones DynamoDB. Esos detalles quedan encapsulados en los adaptadores de persistencia.
+30.1 Principios de diseño
+Los aggregates y casos de uso no dependen del SDK de AWS.
+Los marcadores OWNED_RECIPE y los detalles PK/SK son infraestructura; no forman parte del dominio.
+Las lecturas de detalle y las escrituras críticas usan la tabla base. Los GSIs se reservan para listados/read models.
+Las consultas de GSI son eventualmente consistentes; la autorización final nunca se decide únicamente con datos de un GSI.
+Los repositorios de comandos trabajan con aggregates. Los listados devuelven read models ligeros para no cargar ingredientes, pasos ni rawText cuando solo se pinta una tarjeta.
+Los cursores expuestos por API son opacos; el frontend no recibe ni construye LastEvaluatedKey directamente.
+Las condiciones de concurrencia y las transacciones se aplican dentro del adaptador DynamoDB, no en controllers ni en el dominio.
+30.2 Read models
+Read model
+Contenido MVP
+Uso
+RecipeSummary
+recipeId, title, lifecycle/visibility cuando corresponda, publishedAt/updatedAt, ownerId cuando corresponda, hasActiveAdaptation
+Tarjetas y listados paginados.
+RecipeDetails
+Recipe completo + RecipeAdaptation activa opcional
+Pantalla de detalle/edición; una Query a la partición RECIPE#id.
+PublicAuthorSummary
+userId, username, displayName
+Autor de tarjetas públicas; se resuelve mediante BatchGet de perfiles únicos de la página.
+CursorPage<T>
+items, nextCursor?
+Paginación basada en cursor, sin offsets numéricos.
+30.3 Puertos de persistencia propuestos
+Puerto
+Métodos conceptuales
+Responsabilidad
+RecipeRepository
+findById(recipeId); create(recipe); replace(recipe, expectedVersion); createCopyFromPublic(...); deleteOwned(recipeId, ownerId, expectedVersion)
+Persistencia del aggregate Recipe y coordinación interna de ownership markers. Las lecturas exactas son consistentes.
+RecipeQueryRepository
+findDetails(recipeId); listMine(ownerId, lifecycle, visibility, cursor, limit); listLatestPublic(cursor, limit); listPublicByAuthor(ownerId, cursor, limit); listOwnedRecipeIds(ownerId, cursor, limit)
+Read side optimizado. Usa tabla base o GSI según el access pattern y devuelve read models.
+RecipeAdaptationRepository
+findActive(recipeId, appliance); saveGenerated(...); replaceEdited(...); deleteActive(...)
+Persistencia de la adaptación y transacciones necesarias para mantener hasActiveAdaptation coherente.
+UserRepository
+findById(userId); resolveUsername(username); createProfile(user); updateDisplayName(...); changeUsername(...); beginDeletion(...); markDeleted(...)
+Perfil de producto, alias público y estados ACTIVE/DELETING/DELETED.
+No se expone un método save(ownershipMarker) ni un repositorio específico para esos marcadores: son una decisión de persistencia. Por ejemplo, RecipeRepository.create escribe de forma atómica Recipe/META y USER#owner/OWNED_RECIPE#recipeId.
+30.4 Dos versiones distintas: version y contentRevision
+Se separan dos conceptos que en versiones anteriores del documento estaban mezclados. Esto evita marcar una adaptación Magimix como obsoleta simplemente por publicar una receta o cambiar su visibilidad.
+Campo
+Cuándo cambia
+Para qué sirve
+version
+Ante cualquier modificación de Recipe/META que participe en concurrencia: edición, publicar/despublicar, cambio de flags técnicos, etc.
+Optimistic locking y detección de escrituras concurrentes.
+contentRevision
+Solo cuando cambia contenido culinario que puede influir en la adaptación: título, ingredientes, pasos, raciones, tiempos o notas.
+RecipeAdaptation guarda sourceContentRevision; si no coincide, la adaptación está STALE.
+RecipeAdaptation.version
+Cuando se crea/regenera/edita la adaptación.
+Optimistic locking independiente de la adaptación.
+Ejemplo: publicar una receta puede cambiar version 7 → 8, pero mantener contentRevision = 4. La adaptación con sourceContentRevision = 4 sigue siendo válida.
+30.5 Mapeo de casos de uso a operaciones DynamoDB
+Caso de uso
+Operaciones DynamoDB
+Condiciones / notas
+Crear borrador desde texto
+TransactWriteItems: ConditionCheck User/Profile + Put Recipe/META + Put Ownership marker
+User.status=ACTIVE; Recipe no debe existir. El parser/IA ocurre antes de la transacción.
+Obtener detalle
+Query tabla base PK=RECIPE#id con ConsistentRead=true
+Devuelve META + adaptación activa en una sola lectura lógica.
+Confirmar / editar Recipe
+PutItem condicional sustituyendo Recipe/META completo
+Condition: ownerId=actor y version=expectedVersion. El nuevo item lleva version+1; contentRevision solo aumenta si cambió contenido culinario.
+Publicar / despublicar
+PutItem condicional de Recipe/META
+Mismas condiciones de version/owner. publishedAt se establece o retira según estado. contentRevision no cambia solo por visibilidad.
+Listar mis recetas
+Query GSI1
+Partition key multiatributo: ownerId+lifecycle+visibility; orden DESC por updatedAt; eventual consistency.
+Últimas públicas
+Query GSI2
+visibility=PUBLIC; orden DESC por publishedAt; cursor.
+Públicas de autor
+Query GSI3
+ownerId+visibility=PUBLIC; orden DESC por publishedAt; cursor.
+Generar primera adaptación
+TransactWriteItems: Update Recipe/META + Put Adaptation
+Update Recipe condicionada a version esperada; activa hasActiveAdaptation y aumenta version. Adaptation.sourceContentRevision se fija a la revisión de contenido utilizada.
+Regenerar adaptación
+TransactWriteItems: ConditionCheck Recipe/META + Put Adaptation
+La Recipe debe seguir en la version/contentRevision leída. La adaptación sustituida usa optimistic locking propio si procede.
+Editar adaptación
+PutItem condicional sobre ADAPTATION#appliance
+Condition: adaptation.version=expectedVersion; aumenta su versión. No modifica Recipe.contentRevision.
+Copiar receta pública
+Lectura consistente de origen + TransactWriteItems: ConditionCheck origen + Put copia Recipe/META + Put Ownership marker + Put adaptación opcional
+El origen debe seguir PUBLIC y con la version leída. Solo se copia adaptación si era válida respecto a sourceContentRevision.
+Eliminar receta
+TransactWriteItems: Delete Recipe/META + Delete Adaptation + Delete Ownership marker
+Delete de META condicionado a ownerId y expectedVersion. Los GSIs se actualizan automáticamente.
+Cambiar username
+TransactWriteItems: Delete alias antiguo + Put alias nuevo + Update User/Profile
+Alias nuevo con attribute_not_exists; perfil ACTIVE y version esperada.
+Para Recipe/META se prefiere en el MVP un PutItem condicional que sustituya el aggregate completo en las ediciones normales. Esto simplifica el mapeo de listas y Value Objects y evita dejar atributos antiguos accidentalmente. UpdateItem se reserva para cambios técnicos muy acotados, como activar/desactivar hasActiveAdaptation dentro de una transacción. Si el tamaño o frecuencia de escritura crecieran significativamente, esta decisión se reevaluaría.
+30.6 Generación de adaptación y concurrencia
+La llamada al modelo de IA puede tardar más que una escritura DynamoDB. Por ello no se mantiene ninguna transacción abierta mientras se genera la adaptación. El flujo es optimista:
+1. Leer Recipe y conservar version + contentRevision.
+2. Generar y validar la adaptación fuera de DynamoDB.
+3. Al persistir, comprobar que Recipe sigue en la versión/revisión esperadas.
+4. Si cambió mientras la IA trabajaba, rechazar la persistencia y pedir regeneración sobre el contenido actual.
+Este patrón evita guardar una adaptación generada a partir de ingredientes o pasos que el usuario haya modificado durante la generación.
+30.7 Copia de receta pública
+CopyPublicRecipeToMyRecipes necesita protegerse frente a una carrera entre la lectura y la copia. Primero se lee el origen desde la tabla base. La transacción de escritura incluye después una ConditionCheck sobre el Recipe/META original: debe continuar PUBLIC y con la version observada. Si el autor la hizo privada o la editó entretanto, la operación falla y se vuelve a leer antes de copiar.
+La copia recibe un recipeId nuevo, visibility=PRIVATE y ownership propio. El snapshot de procedencia se conserva. Una adaptación Magimix solo se copia si sourceContentRevision coincide con contentRevision de la receta origen; si estaba STALE, la copia se crea sin adaptación.
+30.8 Borrado de cuenta
+El borrado de cuenta no puede ser una única transacción si el usuario tiene muchas recetas, porque DynamoDB limita TransactWriteItems a 100 acciones. Se modela como un proceso reanudable:
+1. Cambiar User.status de ACTIVE a DELETING y retirar el username público. Desde ese momento no se permiten nuevas mutaciones de producto.
+2. Consultar USER#id / OWNED_RECIPE#... por páginas.
+3. Eliminar recetas en lotes transaccionales. Cada receta requiere como máximo META + adaptación + ownership marker; se usarán lotes conservadores (p. ej. hasta 30 recetas) para permanecer bajo el límite de acciones.
+4. Cuando no queden ownership markers, marcar el perfil DELETED y completar la eliminación de identidad en Cognito.
+5. Las operaciones de borrado son idempotentes: si el proceso se interrumpe, puede retomarse mientras el usuario permanezca DELETING.
+Con el volumen previsto esto puede ejecutarse de forma síncrona inicialmente. Si la beta demuestra que el tiempo de ejecución puede superar el presupuesto de una Lambda/request, este flujo será el primer candidato a pasar a un workflow asíncrono.
+30.9 Consistencia de lectura
+Lectura
+Consistencia
+Motivo
+Recipe por id / detalle
+Strongly consistent en tabla base
+Autorización, edición y copia deben observar el estado canónico actual.
+Ownership markers
+Strongly consistent cuando se usan para borrado
+Evita omitir relaciones recién creadas durante una limpieza.
+GSI1/GSI2/GSI3
+Eventually consistent
+DynamoDB no ofrece lecturas fuertemente consistentes en GSIs; es aceptable para listados.
+User/Profile para autor público
+Tabla base; strong cuando afecta autorización, eventual/normal cuando solo se pinta metadata
+El estado del usuario puede participar en la decisión de exponer contenido durante DELETING/DELETED.
+30.10 Errores de persistencia que la aplicación debe distinguir
+Error de aplicación
+Origen típico
+Respuesta conceptual
+NotFound
+GetItem/Query sin resultado
+404 o resultado vacío según caso.
+Forbidden
+ownerId distinto o recurso privado para actor no autorizado
+403; para recurso público inexistente/retirado puede preferirse 404.
+VersionConflict
+ConditionExpression de version falla
+409 Conflict; frontend debe refrescar.
+UsernameAlreadyExists
+Put del alias nuevo falla por attribute_not_exists
+409 Conflict con mensaje específico.
+SourceNoLongerPublic
+ConditionCheck del origen falla al copiar
+409 Conflict; volver a cargar la receta.
+InvalidCursor
+Cursor no decodificable o incompatible con la consulta
+400 Bad Request.
+PersistenceUnavailable
+Throttling/error transitorio tras retries del SDK
+5xx; observable y reintentable según operación.
+30.11 Terraform y claves multiatributo
+Como el proyecto usa Terraform y los GSIs del diseño emplean claves multiatributo, el repositorio de infraestructura debe fijar una versión del proveedor AWS que soporte explícitamente esta capacidad. El soporte de multi-attribute keys para aws_dynamodb_table se añadió al proveedor hashicorp/aws en la rama 6.x durante 2026. Antes de escribir el módulo Terraform se fijará una restricción mínima compatible y se comprobará con terraform validate/plan.
+Decisión de proyecto: no volver a las claves GSI sintéticas concatenadas salvo que una limitación real del tooling lo obligue.
+30.12 Resultado de esta fase
+Con este apartado quedan definidos los límites de los repositorios, los read models, las transacciones críticas, la estrategia de concurrencia y la correspondencia entre casos de uso y operaciones DynamoDB. El siguiente bloque de diseño será la arquitectura AWS de ejecución y despliegue: frontend/PWA, CloudFront/S3, Cognito, API Gateway, Lambda Quarkus, DynamoDB, Bedrock, observabilidad, secretos/configuración, presupuestos y separación local/dev/prod.
+Referencias AWS para esta fase
+Amazon DynamoDB - TransactWriteItems: transacciones atómicas de Put, Update, Delete y ConditionCheck; hasta 100 acciones y 4 MB agregados.
+Amazon DynamoDB - Conditional writes y condition expressions para PutItem, UpdateItem y DeleteItem.
+Amazon DynamoDB - Query / consistent reads: las lecturas fuertemente consistentes están disponibles en la tabla base, no en GSIs.
+Amazon DynamoDB - Multi-attribute keys pattern para GSIs.
+HashiCorp AWS Provider changelog - soporte de multi-attribute keys en aws_dynamodb_table (rama 6.x, 2026).
+31. UX funcional y wireframes del MVP
+Objetivo de esta fase: validar que los casos de uso, permisos y estados definidos en el dominio pueden recorrerse de principio a fin con una experiencia coherente antes de congelar el contrato HTTP y empezar la implementación. Los wireframes son funcionales: describen jerarquía, acciones y estados; no fijan todavía branding, tipografía, color ni diseño visual final.
+Decisión de diseño: una sola experiencia React responsive será la base de web, PWA y futura app con Capacitor. Los wireframes se plantean mobile-first y escalan a escritorio. No se diseñan ahora funciones fuera del MVP (despensa, OCR, planificación, categorías, likes, comentarios, búsqueda o recomendaciones).
+31.1 Principios UX del MVP
+Mobile-first y responsive: las mismas tareas deben funcionar cómodamente en móvil y escritorio.
+Una receta tiene una única URL canónica /recipes/{recipeId}; la pantalla cambia acciones según autenticación y propiedad.
+Las acciones destructivas o de visibilidad requieren confirmación explícita.
+La IA propone; el usuario revisa y puede corregir antes de confirmar una receta o una adaptación.
+La procedencia y atribución deben ser visibles en recetas públicas y copias internas.
+Las listas son paginadas por cursor; en UX se presentan como Cargar más o scroll incremental, no como número de página.
+Los estados vacíos deben guiar a una acción útil (crear receta, explorar públicas, etc.).
+No se muestran controles que el usuario no puede ejecutar: una receta ajena pública no ofrece editar, publicar ni eliminar.
+31.2 Mapa de navegación
+Mapa lógico de rutas
+PUBLICO/├── /login├── /register├── /recipes/{recipeId}          detalle público o propio según permisos└── /@{username}                 perfil público + recetas públicasAUTENTICADO/my/recipes├── ?view=drafts├── ?view=private├── ?view=public├── /recipes/new                 pegar texto libre├── /recipes/{recipeId}          detalle/edición según propiedad└── /account                     perfil y cuentaFLUJO PRINCIPALNueva receta -> Interpretar -> Revisar -> Confirmar -> Detalle -> Adaptar -> Publicar
+Notas funcionales: La ruta de detalle de receta es la misma para propietario y visitante. La autorización del backend decide qué contenido/acciones son accesibles; la UI se adapta a esa respuesta.
+31.3 Inventario de pantallas
+ID
+Pantalla
+Acceso
+Objetivo
+S-01
+Inicio público
+Público
+Descubrir últimas recetas publicadas
+S-02
+Login
+No autenticado
+Entrar con email + contraseña
+S-03
+Registro y onboarding
+No autenticado
+Crear credenciales, verificar email y crear username/displayName
+S-04
+Mis recetas
+Autenticado
+Gestionar borradores, privadas y públicas
+S-05
+Nueva receta
+Autenticado
+Pegar texto libre y declarar procedencia
+S-06
+Revisión de receta
+Propietario
+Corregir extracción de IA y confirmar
+S-07
+Detalle de receta propia
+Propietario
+Consultar, editar, adaptar, publicar/despublicar o eliminar
+S-08
+Edición de adaptación Magimix
+Propietario
+Corregir una adaptación generada y distinguir pasos editados
+S-09
+Detalle de receta pública
+Público
+Leer receta, adaptación y fuente; guardar copia si autenticado
+S-10
+Perfil público
+Público
+Ver autor y sus recetas públicas
+S-11
+Mi cuenta
+Autenticado
+Cambiar displayName/username y eliminar cuenta
+31.4 S-01 · Inicio público
+Escritorio
+┌─────────────────────────────────────────────────────────────────────┐│ LOGO                                      Entrar   Crear cuenta     │├─────────────────────────────────────────────────────────────────────┤│ Últimas recetas                                                     ││                                                                     ││ ┌──────────────┐  ┌──────────────┐  ┌──────────────┐                ││ │ Título       │  │ Título       │  │ Título       │                ││ │ @autor       │  │ @autor       │  │ @autor       │                ││ │ Magimix ✓    │  │              │  │ Magimix ✓    │                ││ └──────────────┘  └──────────────┘  └──────────────┘                ││                                                                     ││                         [ Cargar más ]                              │└─────────────────────────────────────────────────────────────────────┘
+Notas funcionales: Orden por publishedAt DESC. Una tarjeta abre /recipes/{recipeId}; el autor abre /@{username}. La home no necesita login.
+Estado
+Comportamiento
+Loading
+Skeleton de tarjetas; no bloquear cabecera.
+Vacío
+Mensaje “Todavía no hay recetas públicas” y CTA de registro.
+Error
+Mensaje recuperable + Reintentar; no sustituir por datos obsoletos silenciosamente.
+31.5 S-02/S-03 · Login, registro y onboarding
+Login
+┌──────────────────────────────────────┐│ Entrar                              ││                                      ││ Email        [____________________]  ││ Contraseña   [____________________]  ││                                      ││ [ Entrar ]                           ││                                      ││ ¿Olvidaste la contraseña?            ││ ¿No tienes cuenta? Crear cuenta      │└──────────────────────────────────────┘
+Registro en 3 pasos
+PASO 1 · Credenciales                  PASO 2 · VerificaciónEmail       [_____________]            Código [________] [Verificar]Contraseña  [_____________]                   ↓[Crear cuenta]                         PASO 3 · Perfil                                        Username     [___________]                                        Display name [___________]                                        [Finalizar]
+Notas funcionales: Cognito es fuente de verdad de email/contraseña. Username y displayName pertenecen al dominio de la aplicación. El username se valida como único antes de finalizar onboarding.
+Regla
+Resultado UX
+Email no verificado
+No completar onboarding ni acceder al área privada.
+Username ocupado
+Error inline y mantener el resto del formulario.
+Username mutable posteriormente
+Se avisa de que cambiarlo cambia la URL pública /@username.
+Email
+Nunca se muestra en perfiles públicos.
+31.6 S-04 · Mis recetas
+Vista autenticada
+┌─────────────────────────────────────────────────────────────────────┐│ Mis recetas                                        [+ Nueva receta] │├─────────────────────────────────────────────────────────────────────┤│ [ Borradores ]   [ Privadas ]   [ Públicas ]                        │├─────────────────────────────────────────────────────────────────────┤│ Título receta                                   editada hace 2 h     ││ Borrador · Magimix -                                               ││ ─────────────────────────────────────────────────────────────────── ││ Título receta                                   editada ayer         ││ Privada · Magimix ✓                                               ││                                                                     ││                         [ Cargar más ]                              │└─────────────────────────────────────────────────────────────────────┘
+Notas funcionales: Cada tab corresponde directamente a un access pattern de DynamoDB y se ordena por updatedAt DESC. No hay búsqueda ni filtros en el MVP.
+Vista
+Estado vacío
+Borradores
+“No tienes borradores” + Nueva receta.
+Privadas
+“No tienes recetas privadas guardadas” + Nueva receta.
+Públicas
+“Aún no has publicado recetas” + enlace a privadas susceptibles de publicar.
+31.7 S-05 · Nueva receta desde texto libre
+Entrada
+┌─────────────────────────────────────────────────────────────┐│ Nueva receta                                               ││                                                             ││ Pega la receta                                              ││ ┌─────────────────────────────────────────────────────────┐ ││ │ texto libre...                                          │ ││ │                                                         │ ││ └─────────────────────────────────────────────────────────┘ ││                                                             ││ Procedencia                                                 ││ (•) Es mía       ( ) Viene de otra fuente                  ││                                                             ││ URL fuente [___________________________________________]     ││ Nombre/autor fuente [_______________________________]        ││                                                             ││                          [ Interpretar receta ]              │└─────────────────────────────────────────────────────────────┘
+Notas funcionales: La URL puede omitirse mientras sea borrador/privada, pero será obligatoria para publicar una receta marcada como EXTERNAL. rawText se conserva técnicamente, pero no se muestra después como contenido normal.
+31.8 S-06 · Revisión y confirmación de receta
+Revisión de extracción
+┌─────────────────────────────────────────────────────────────┐│ Revisar receta                         Estado: BORRADOR     ││                                                             ││ Título      [________________________________________]       ││ Raciones    [____]                                         ││ Prep. [____]   Cocción [____]                              ││                                                             ││ Ingredientes                                   [+ Añadir]   ││ [300] [g] [lentejas________________] [nota_____] [x]        ││ [  1] [ud][cebolla_________________] [nota_____] [x]        ││                                                             ││ Pasos                                           [+ Añadir]   ││ 1 [___________________________________________________]     ││ 2 [___________________________________________________]     ││                                                             ││ Fuente: https://...                                        ││                                                             ││ [Descartar]      [Guardar borrador]      [Confirmar receta] │└─────────────────────────────────────────────────────────────┘
+Notas funcionales: Confirmar exige título + al menos un ingrediente válido + al menos un paso válido. Guardar borrador permite estructura incompleta. Antes de abandonar con cambios sin guardar se muestra confirmación.
+31.9 S-07 · Detalle de receta propia
+Detalle propietario
+┌──────────────────────────────────────────────────────────────────┐│ Lentejas con verduras                    PRIVADA                 ││ [Editar]   [Publicar]   [Eliminar]                               │├──────────────────────────────────────────────────────────────────┤│ [ Receta ]    [ Magimix ]                                       ││                                                                  ││ Ingredientes                                                     ││ • 300 g lentejas                                                 ││ • 1 cebolla                                                      ││                                                                  ││ Preparación                                                      ││ 1. ...                                                           ││ 2. ...                                                           ││                                                                  ││ Fuente / procedencia                                             ││ ...                                                              │└──────────────────────────────────────────────────────────────────┘
+Notas funcionales: Publicar/despublicar actualiza visibilidad inmediatamente. Solo owner puede editar. El badge de visibilidad siempre es visible para el propietario.
+Tab Magimix
+┌──────────────────────────────────────────────────────────────┐│ Adaptación Magimix Cook Expert                              ││                                                              ││ Estado: ACTUAL                                               ││ 1. Sofreír cebolla · 120 °C · 2A · 8 min                    ││ 2. ...                                                       ││                                                              ││ [Editar adaptación]                [Regenerar]                │└──────────────────────────────────────────────────────────────┘Si Recipe.contentRevision > Adaptation.sourceContentRevision:⚠ La receta ha cambiado desde que se generó esta adaptación.[Regenerar adaptación]
+Notas funcionales: Si no existe adaptación, mostrar CTA “Adaptar a Magimix”. Un cambio de visibilidad no la marca stale; solo un cambio culinario que incremente contentRevision.
+31.10 S-08 · Edición de adaptación Magimix
+Editor
+┌──────────────────────────────────────────────────────────────┐│ Editar adaptación Magimix                                  ││                                                              ││ Paso 1                         IA · editado por usuario ✓     ││ Instrucción [___________________________________________]     ││ Temp [120] °C   Velocidad [2A]   Tiempo [08:00]              ││ Accesorio [cuchilla universal v]                             ││                                                              ││ Paso 2                         IA                             ││ ...                                                          ││                                                              ││                    [Cancelar] [Guardar adaptación]            │└──────────────────────────────────────────────────────────────┘
+Notas funcionales: El origen de cada paso permite distinguir generatedByAi y userEdited. El formulario debe validar contra ApplianceProfile antes de enviar/guardar; el backend vuelve a validar como autoridad final.
+31.11 S-09 · Detalle de receta pública
+Visitante o usuario no propietario
+┌──────────────────────────────────────────────────────────────────┐│ Lentejas con verduras                                           ││ por @araceli                                                    ││                                                                  ││ [ Guardar en mis recetas ]  ← si autenticado                    ││ [ Entrar para guardar ]     ← si anónimo                        ││                                                                  ││ Ingredientes                                                     ││ ...                                                              ││ Preparación                                                      ││ ...                                                              ││ Adaptación Magimix (si existe y es válida)                       ││ ...                                                              ││                                                                  ││ Fuente original                                                  ││ Nombre · autor · URL                                             │└──────────────────────────────────────────────────────────────────┘
+Notas funcionales: Guardar crea una copia privada e independiente con atribución snapshot. Si la receta deja de ser pública entre lectura y copia, la operación falla con conflicto y la UI informa que ya no está disponible.
+31.12 S-10 · Perfil público
+Perfil
+┌──────────────────────────────────────────────────────────────┐│ Araceli                                                     ││ @araceli                                                    ││                                                              ││ Recetas públicas                                             ││ ┌──────────────┐ ┌──────────────┐                            ││ │ Título       │ │ Título       │                            ││ │ Magimix ✓    │ │              │                            ││ └──────────────┘ └──────────────┘                            ││                                                              ││                        [ Cargar más ]                         │└──────────────────────────────────────────────────────────────┘
+Notas funcionales: Orden por publishedAt DESC. No hay seguidores, biografía, likes ni estadísticas sociales en el MVP.
+31.13 S-11 · Mi cuenta
+Cuenta
+┌──────────────────────────────────────────────────────────────┐│ Mi cuenta                                                   ││                                                              ││ Email         usuario@email.com    [solo lectura]             ││ Username      [agustin________________]                        ││ Display name  [Agustín_______________]                        ││                                                              ││ [ Guardar cambios ]                                          ││                                                              ││ ───────────────────────────────────────────────────────────  ││ Zona peligrosa                                               ││ [ Eliminar mi cuenta ]                                       │└──────────────────────────────────────────────────────────────┘
+Notas funcionales: Al cambiar username se advierte que cambia la URL pública. El borrado inicia el flujo ACTIVE → DELETING → DELETED y elimina físicamente recetas originales; las copias de otros usuarios sobreviven.
+31.14 Estados transversales
+Estado
+Tratamiento UX
+Loading
+Skeleton o indicador local; evitar bloquear toda la aplicación si solo carga una sección.
+Empty
+Mensaje específico del contexto + CTA accionable.
+403/404
+Para recursos privados ajenos, UI genérica “No disponible” para no filtrar existencia.
+409 VersionConflict
+Informar que la receta cambió; ofrecer recargar antes de sobrescribir.
+409 SourceNoLongerPublic
+Informar que la receta ya no está disponible para copiar.
+Adaptación STALE
+Mostrar adaptación existente con aviso y CTA Regenerar.
+IA en proceso
+Bloquear solo la acción afectada; mostrar progreso y permitir navegar si la implementación futura lo soporta.
+Cambios sin guardar
+Confirmación al abandonar editor/revisión.
+Offline PWA
+No prometer edición offline en MVP; mostrar estado de conexión y error recuperable si una acción requiere red.
+31.15 Matriz de acciones por contexto
+Acción
+Anónimo
+Autenticado no owner
+Owner
+Ver receta PUBLIC
+Sí
+Sí
+Sí
+Ver receta PRIVATE
+No
+No
+Sí
+Guardar copia
+Login requerido
+Sí
+No aplica / ya es propia
+Editar receta
+No
+No
+Sí
+Generar/editar Magimix
+No
+No
+Sí
+Publicar/despublicar
+No
+No
+Sí
+Eliminar receta
+No
+No
+Sí
+Ver perfil público
+Sí
+Sí
+Sí
+31.16 Comportamiento responsive y PWA
+En móvil, navegación principal mediante header compacto y/o menú; en escritorio puede ampliarse a navegación visible.
+Las tarjetas pasan de grid a lista/una columna según ancho disponible.
+Los formularios de ingredientes y pasos deben permitir edición táctil sin tablas horizontales imposibles de usar.
+La PWA debe poder instalarse desde el MVP, pero no se exige modo offline completo.
+La futura app Capacitor reutilizará estas mismas pantallas; cámara/notificaciones se añadirán cuando exista un caso de uso real.
+31.17 Decisiones UX cerradas en esta fase
+Decisión
+Resultado
+Detalle de receta
+Una URL canónica /recipes/{recipeId}; acciones dependen de owner/visibilidad.
+Registro
+Flujo en tres pasos: credenciales → verificación → perfil público.
+Creación desde texto
+Procedencia se captura desde el inicio; rawText queda técnico.
+Revisión IA
+Siempre editable antes de confirmar.
+Mis recetas
+Tres tabs: Borradores / Privadas / Públicas.
+Magimix
+Sección/tab dentro del detalle; editor específico solo al modificar.
+Catálogo
+Últimas publicadas; sin búsqueda/clasificadores en MVP.
+Paginación
+Cursor presentado como Cargar más/scroll incremental.
+Autoría
+Fuente y atribución visibles en contenido público.
+Mobile
+Misma app responsive/PWA; Capacitor posterior.
+31.18 Datos y acciones que deberá soportar la API
+Esta fase todavía no congela endpoints, pero sí fija las necesidades de interfaz que deberán traducirse al contrato HTTP en la siguiente fase:
+Listar últimas recetas públicas y continuar por cursor.
+Resolver perfil público por username y listar sus recetas públicas.
+Registrar/completar perfil de aplicación tras autenticación Cognito.
+Listar Mis recetas por estado y updatedAt.
+Crear borrador desde rawText + procedencia y devolver estructura interpretada.
+Guardar cambios, confirmar, publicar/despublicar y eliminar una receta propia.
+Obtener Recipe + adaptación activa en una sola vista lógica.
+Generar, regenerar y editar adaptación Magimix.
+Copiar una receta pública a Mis recetas conservando procedencia.
+Actualizar displayName/username y solicitar eliminación de cuenta.
+Resultado de la fase UX: el MVP puede recorrerse de extremo a extremo sin introducir funcionalidades fuera del alcance. La siguiente fase debe convertir estas pantallas y acciones en un contrato HTTP concreto (rutas, payloads, errores y autorización) y después cerrar la arquitectura AWS de ejecución/despliegue.
+32. Contrato REST API v1
+Este contrato traduce el modelo de dominio y los casos de uso ya definidos a una interfaz HTTP. La API no se diseña como un CRUD dictado por React: los comandos representan intenciones del dominio y las consultas devuelven read models optimizados para las pantallas. Los wireframes se utilizan para comprobar cobertura, no para introducir reglas de negocio en el frontend.
+32.1 Principios de diseño de la API
+Base path: /api/v1. La versión forma parte de la URL para permitir evolución incompatible sin romper clientes ya desplegados.
+Formato: application/json; fechas y horas en ISO-8601 UTC; identificadores opacos para el cliente.
+Commands: endpoints semánticos cuando existe una transición de dominio (confirmar, publicar, despublicar, copiar, generar adaptación).
+Edición directa: PUT/PATCH solo cuando el usuario está modificando datos editables de un agregado, no para saltarse invariantes de negocio.
+Queries: DTOs/read models mínimos para cada pantalla; una lista de tarjetas no reconstruye el aggregate completo.
+La autorización se decide en backend. El frontend puede ocultar botones, pero nunca es la barrera de seguridad.
+rawText es metadata técnica y no forma parte de las respuestas normales de la API.
+Las rutas de React y las de la API son independientes. /recipes/{recipeId} puede ser la ruta canónica de UI aunque la API use /me/recipes/{id} o /public/recipes/{id}.
+32.2 Autenticación e identidad
+Cognito gestiona email, contraseña, verificación y recuperación. La API de aplicación no recibe ni almacena contraseñas.
+El frontend autentica al usuario contra Cognito y envía Authorization: Bearer <access_token> en endpoints protegidos.
+El claim sub del token es el userId canónico de la aplicación.
+El perfil público de aplicación (username, displayName) vive en DynamoDB y se crea después de verificar la cuenta.
+Los endpoints /public/** son anónimos. Los endpoints /me/** requieren autenticación.
+Una receta privada solicitada por una persona que no es propietaria se responde como 404 para no revelar su existencia.
+32.3 Convenciones HTTP y concurrencia
+Concepto
+Decisión
+Creación
+201 Created + Location cuando se crea un recurso persistente.
+Lectura/command exitoso
+200 OK cuando se devuelve el estado resultante.
+Borrado de receta
+204 No Content.
+Borrado de cuenta
+202 Accepted; el usuario pasa a DELETING y el borrado físico de recetas puede completarse por lotes.
+Concurrencia
+Las respuestas de Recipe propia exponen ETag basado en Recipe.version. Las mutaciones envían If-Match.
+Adaptación
+La edición de RecipeAdaptation usa su propia version/ETag. La vigencia culinaria se calcula con contentRevision/sourceContentRevision.
+Paginación
+Cursor opaco. limit por defecto 20; máximo inicial 50. No se exponen offsets ni LastEvaluatedKey de DynamoDB directamente.
+Idempotencia
+PUT es idempotente; comandos POST pueden incorporar idempotency key más adelante si aparece una necesidad real.
+ETag: "7"If-Match: "7"
+Si la versión almacenada ya no es 7, la aplicación devuelve VERSION_CONFLICT (409) en lugar de sobrescribir silenciosamente la edición concurrente.
+32.4 Read models comunes
+DTO
+Campos principales
+Uso
+RecipeCard
+recipeId, title, visibility?, lifecycle?, updatedAt/publishedAt, hasActiveAdaptation, adaptationStatus?, author?
+Mis recetas, home pública y perfil público.
+PublicAuthorSummary
+username, displayName
+Autor visible en tarjetas y detalle público.
+RecipeDetail
+recipeId, owner summary, lifecycle, visibility, title, servings?, times?, ingredients, steps, provenance, dates, version, contentRevision, adaptation?
+Detalle propio o público; nunca incluye rawText.
+RecipeAdaptationDetail
+appliance, steps, version, sourceContentRevision, status=FRESH|STALE, generatedAt, updatedAt
+Bloque Magimix y editor de adaptación.
+Page<T>
+items[], nextCursor?
+Todas las listas paginadas.
+32.5 Perfil y cuenta
+Método y ruta
+Caso de uso
+Auth
+Respuesta
+POST /api/v1/me/profile
+CreateApplicationProfile
+Sí
+201 ProfileDetail
+GET /api/v1/me/profile
+GetMyProfile
+Sí
+200 ProfileDetail
+PATCH /api/v1/me/profile
+UpdateProfile / ChangeUsername
+Sí
+200 ProfileDetail
+DELETE /api/v1/me
+DeleteAccount
+Sí
+202 AccountDeletionAccepted
+GET /api/v1/public/users/{username}
+GetPublicProfile
+No
+200 PublicProfile
+GET /api/v1/public/users/{username}/recipes
+ListPublicRecipesByAuthor
+No
+200 Page<RecipeCard>
+La creación del perfil se ejecuta después de la verificación de email. username debe ser único; displayName no tiene por qué serlo. Cambiar username actualiza atómicamente PROFILE + username lookup. En el MVP el username anterior no redirige.
+32.6 Creación, revisión y edición de Recipe
+Método y ruta
+Caso de uso
+Auth
+Notas
+POST /api/v1/me/recipes/from-text
+CreateRecipeFromText
+Sí
+Interpreta texto con RecipeTextParser, persiste DRAFT y devuelve la previsualización editable.
+GET /api/v1/me/recipes/{recipeId}
+GetOwnedRecipeDetail
+Sí
+Aggregate propio + adaptación activa en la misma lectura lógica. Devuelve ETag de Recipe.version.
+PUT /api/v1/me/recipes/{recipeId}
+UpdateRecipe
+Sí
+Reemplaza el contenido editable. Requiere If-Match.
+POST /api/v1/me/recipes/{recipeId}/confirm
+ConfirmRecipe
+Sí
+DRAFT → SAVED. Requiere If-Match.
+DELETE /api/v1/me/recipes/{recipeId}
+DeleteRecipe
+Sí
+Hard delete de Recipe + adaptación + ownership marker. Requiere If-Match.
+Request conceptual de CreateRecipeFromText:
+{  "text": "300 g de lentejas...",  "source": {    "type": "EXTERNAL",    "sourceUrl": "https://example.com/receta",    "sourceName": "Example"  }}
+Respuesta conceptual:
+HTTP/1.1 201 CreatedLocation: /api/v1/me/recipes/R1ETag: "1"{  "recipeId": "R1",  "lifecycle": "DRAFT",  "visibility": "PRIVATE",  "title": "Lentejas",  "ingredients": [...],  "steps": [...],  "provenance": {...},  "version": 1,  "contentRevision": 1}
+32.7 Publicación y catálogo
+Método y ruta
+Caso de uso
+Auth
+Notas
+POST /api/v1/me/recipes/{recipeId}/publish
+PublishRecipe
+Sí
+Valida SAVED + contenido mínimo + procedencia. Requiere If-Match. Devuelve RecipeDetail actualizado.
+POST /api/v1/me/recipes/{recipeId}/unpublish
+UnpublishRecipe
+Sí
+PUBLIC → PRIVATE. Requiere If-Match.
+GET /api/v1/public/recipes
+ListLatestPublicRecipes
+No
+Page<RecipeCard>, publishedAt DESC.
+GET /api/v1/public/recipes/{recipeId}
+GetPublicRecipeDetail
+No
+Solo si el estado canónico sigue siendo PUBLIC.
+POST /api/v1/public/recipes/{recipeId}/copy
+CopyPublicRecipeToMyRecipes
+Sí
+Crea snapshot independiente PRIVATE; conserva procedencia y copia adaptación válida si existe.
+Una publicación no se expresa como PATCH visibility=PUBLIC porque PublishRecipe es una operación de dominio con invariantes propias. El frontend no decide si una receta es publicable: solicita el command y el backend valida.
+32.8 Mis recetas y paginación
+Método y ruta
+Query
+Parámetros
+GET /api/v1/me/recipes
+ListMyRecipes
+view=DRAFT|PRIVATE|PUBLIC; limit; cursor
+GET /api/v1/public/recipes
+ListLatestPublicRecipes
+limit; cursor
+GET /api/v1/public/users/{username}/recipes
+ListPublicRecipesByAuthor
+limit; cursor
+{  "items": [    {      "recipeId": "R1",      "title": "Lentejas",      "hasActiveAdaptation": true,      "updatedAt": "2026-10-03T12:30:00Z"    }  ],  "nextCursor": "opaque-token-or-null"}
+32.9 Adaptación Magimix
+Método y ruta
+Caso de uso
+Concurrencia
+Resultado
+POST /api/v1/me/recipes/{recipeId}/adaptations/magimix
+GenerateMagimixAdaptation
+If-Match de Recipe.version; el servidor vuelve a validar contentRevision al persistir.
+201/200 RecipeAdaptationDetail
+POST /api/v1/me/recipes/{recipeId}/adaptations/magimix/regenerate
+RegenerateMagimixAdaptation
+If-Match de Recipe.version.
+200 RecipeAdaptationDetail
+PUT /api/v1/me/recipes/{recipeId}/adaptations/magimix
+UpdateRecipeAdaptation
+If-Match de RecipeAdaptation.version.
+200 RecipeAdaptationDetail
+La generación no confía únicamente en la versión enviada por el cliente. El caso de uso lee Recipe, genera con IA y antes de guardar verifica que version/contentRevision siguen correspondiendo al contenido sobre el que se generó. Si el usuario modificó ingredientes durante la llamada al modelo, la adaptación no se persiste sobre contenido nuevo.
+32.10 Contrato de errores
+Todos los errores de aplicación usan application/problem+json con un código estable para que React no dependa del texto humano del mensaje.
+{  "type": "https://recipes.example/problems/version-conflict",  "title": "Version conflict",  "status": 409,  "code": "VERSION_CONFLICT",  "detail": "The recipe was modified by another operation.",  "traceId": "..."}
+Código
+HTTP
+Cuándo
+VALIDATION_ERROR
+400
+Payload mal formado o valores básicos inválidos.
+UNAUTHENTICATED
+401
+Falta token válido en endpoint protegido.
+FORBIDDEN
+403
+Acción autenticada no permitida cuando revelar la existencia no supone problema.
+NOT_FOUND
+404
+Recurso inexistente; también recurso privado ajeno en lecturas.
+VERSION_CONFLICT
+409
+If-Match/version ya no coincide.
+USERNAME_ALREADY_EXISTS
+409
+Username ocupado.
+SOURCE_RECIPE_CHANGED
+409
+La receta origen cambió/dejó de ser pública durante Copy.
+ACCOUNT_DELETING
+409
+Se intenta operar con una cuenta en proceso de borrado.
+RECIPE_NOT_PUBLISHABLE
+422
+Faltan requisitos de calidad/procedencia para publicar.
+AI_GENERATION_FAILED
+502
+Fallo o salida no utilizable del proveedor de IA después de validación/reintento limitado.
+RATE_LIMITED
+429
+Límite de uso aplicado por API/servicio.
+32.11 Matriz endpoint → application → persistencia
+Endpoint
+Application
+Persistencia principal
+POST /me/recipes/from-text
+CreateRecipeFromText
+RecipeTextParser + TransactWrite Recipe/META + OwnershipMarker
+PUT /me/recipes/{id}
+UpdateRecipe
+Conditional Put/Update de Recipe/META con version
+POST /me/recipes/{id}/confirm
+ConfirmRecipe
+Conditional write Recipe/META
+POST /me/recipes/{id}/publish
+PublishRecipe
+Conditional write; atributos indexables pasan a GSIs públicos
+POST /me/recipes/{id}/unpublish
+UnpublishRecipe
+Conditional write; desaparece de GSIs públicos
+GET /me/recipes
+ListMyRecipes
+Query GSI1 + RecipeCard projection
+GET /public/recipes
+ListLatestPublicRecipes
+Query GSI2 + BatchGet autores únicos si hace falta
+GET /public/users/{username}/recipes
+ListPublicRecipesByAuthor
+Username lookup + Query GSI3
+GET /me/recipes/{id}
+GetOwnedRecipeDetail
+Query PK=RECIPE#{id} para META + adaptación
+GET /public/recipes/{id}
+GetPublicRecipeDetail
+Get/Query canónico y comprobación visibility=PUBLIC
+POST /public/recipes/{id}/copy
+CopyPublicRecipeToMyRecipes
+Lectura consistente + TransactWrite snapshot/copy
+POST .../adaptations/magimix
+GenerateMagimixAdaptation
+Recipe read + IA + validación + conditional persistence
+PUT .../adaptations/magimix
+UpdateRecipeAdaptation
+Conditional write sobre adaptation.version
+DELETE /me/recipes/{id}
+DeleteRecipe
+TransactWrite/Delete Recipe + adaptation + ownership marker
+DELETE /me
+DeleteAccount
+User ACTIVE→DELETING; query ownership markers; deletes por lotes; DELETED
+32.12 OpenAPI como contrato ejecutable
+Al iniciar el repositorio, este diseño se materializará en openapi/api-v1.yaml. Ese archivo será la fuente de verdad técnica del contrato HTTP y deberá mantenerse alineado con los casos de uso del dominio.
+Los agentes de coding deberán consultar el OpenAPI y los documentos de dominio antes de añadir o cambiar endpoints.
+Cambiar un endpoint, DTO o código de error requiere actualizar primero el contrato y sus pruebas.
+El frontend puede generar tipos/clientes TypeScript a partir del OpenAPI para reducir drift entre React y Quarkus.
+No se generará el dominio Java desde OpenAPI: OpenAPI describe el adaptador HTTP, no el modelo de negocio.
+32.13 Decisiones cerradas en esta fase
+DDD en el núcleo; REST es un adaptador inbound.
+Commands semánticos para transiciones de negocio; no PATCH genérico para publicar/copiar/confirmar.
+Queries orientadas a read models y necesidades de pantalla.
+Separación explícita entre endpoints /me y /public para simplificar seguridad y API Gateway.
+Cognito gestiona credenciales; la API de aplicación gestiona perfil y dominio.
+Optimistic locking expuesto por ETag/If-Match y respaldado por conditional writes en DynamoDB.
+Cursor opaco para paginación.
+Problem Details + códigos de error estables.
+OpenAPI v1 será contrato ejecutable al crear el repositorio.
+32.14 Resultado y siguiente paso
+Con el contrato HTTP definido, el frontend, la capa application y los adaptadores de persistencia quedan conectados sin acoplar el dominio a React ni a DynamoDB. El siguiente bloque es cerrar la arquitectura AWS de ejecución y despliegue: CloudFront/S3 para PWA, Cognito, API Gateway, Lambda Quarkus, DynamoDB, Bedrock, observabilidad, configuración, entornos y guardrails de coste. Después se definirá la estructura física del repositorio y el entorno de desarrollo/agentes en VS Code.
+33. Arquitectura AWS de ejecución y despliegue v1
+Esta sección convierte el contrato REST y los adaptadores ya definidos en una topología AWS concreta. El objetivo es disponer de una arquitectura serverless, comprensible y barata para el MVP, evitando infraestructura permanente sin una necesidad demostrada. El diseño conserva la separación hexagonal: AWS implementa adaptadores y runtime; no modifica el dominio.
+33.1 Principios y decisiones de arquitectura
+Serverless y pay-per-use como opción por defecto. No habrá EC2, ECS/Fargate, RDS ni clústeres permanentes en el MVP.
+Una única Lambda HTTP con Quarkus/Java 21 implementará el modular monolith de la API; solo se añade un worker separado cuando existe una necesidad asíncrona real.
+La Lambda no se conectará a una VPC en el MVP. Esto reduce complejidad, cold starts y evita costes fijos como NAT Gateway.
+El frontend será una SPA/PWA estática servida por CloudFront desde un bucket S3 privado.
+DynamoDB se mantiene en modo on-demand y Bedrock en inferencia on-demand; no se aprovisiona capacidad.
+Las credenciales no se almacenan en la aplicación. Cognito gestiona identidad y API Gateway valida los access tokens antes de invocar la Lambda.
+Terraform será la fuente de verdad de la infraestructura AWS. La creación manual de recursos se limitará a pruebas exploratorias puntuales.
+El objetivo operativo continúa siendo aproximadamente 10 EUR/mes durante desarrollo/beta con tráfico bajo.
+33.2 Topología objetivo
+                         USUARIO / PWA / futura app Capacitor                                      |                                    HTTPS                                      |                               Amazon CloudFront                          _________/          \_________                         /                              \                 /* contenido estático              /api/*                       |                                |                 S3 privado + OAC              API Gateway HTTP API                                                     /          \                                                PUBLIC        /me/*                                                               |                                                        JWT Authorizer                                                               |                                                         Cognito User Pool                                                               |                                          _____________________|_____________________                                         |                                           |                                  Lambda API Quarkus                          Cognito Managed Login                                     Java 21 JVM                            Authorization Code + PKCE                                         |                        _________________|____________________                       |                 |                    |                   DynamoDB          Bedrock              SQS cleanup                  single-table     Converse API               |                       |           Nova 2 Lite          Lambda cleanup worker                       |                                      |                       +---------------- CloudWatch Logs/Metrics             AWS Budgets + throttling + IAM least privilege = guardrails de coste/seguridad
+CloudFront tendrá dos comportamientos: el comportamiento por defecto sirve el build React desde S3; el path /api/* reenvía a API Gateway con caché deshabilitada. Para el navegador, frontend y API comparten origen, lo que simplifica CORS. El endpoint de API Gateway seguirá existiendo técnicamente para desarrollo y para una futura app nativa, pero la PWA productiva usará el dominio de CloudFront.
+33.3 Región y residencia
+Decisión
+Valor MVP
+Motivo
+Región principal
+eu-south-2 (España)
+Latencia y proximidad para el usuario objetivo; mantiene los datos principales en una región UE.
+CloudFront
+Global
+CDN global delante del frontend y de /api/*.
+Bedrock
+EU Geo inference desde eu-south-2
+Nova 2 Lite no ofrece inferencia in-region en España, pero sí perfil de inferencia geográfica UE.
+Residencia IA
+UE, no necesariamente España
+El perfil eu.amazon.nova-2-lite-v1:0 puede enrutar entre regiones AWS de la UE compatibles.
+Si en el futuro apareciera un requisito contractual de que el contenido enviado al LLM permanezca estrictamente en España, habría que seleccionar un modelo con inferencia in-region en eu-south-2 o cambiar la estrategia. Para el MVP no existe ese requisito.
+33.4 Frontend React/PWA: S3 + CloudFront
+Componente
+Configuración MVP
+Notas
+S3 frontend
+Bucket privado; Block Public Access activo; sin website endpoint público
+CloudFront será el único lector mediante Origin Access Control (OAC).
+CloudFront default
+Origen S3, HTTPS, compresión, caché de assets estáticos
+index.html con TTL corto; assets versionados de Vite con TTL largo.
+CloudFront /api/*
+Origen API Gateway; cache disabled; métodos HTTP necesarios; reenvío de Authorization/query strings
+Evita CORS en producción y mantiene el API como servicio independiente.
+SPA routing
+CloudFront Function ligera o rewrite equivalente para rutas sin extensión → /index.html
+Evita que /recipes/R1 falle al refrescar sin convertir errores reales de assets en HTML.
+PWA
+manifest + service worker
+Instalable desde el MVP; no se promete offline completo.
+No se usará el endpoint de website público de S3. CloudFront OAC permite mantener el bucket privado y hacer que los usuarios accedan al contenido únicamente a través de CloudFront.
+33.5 Identidad: Amazon Cognito
+Elemento
+Decisión
+User Pool
+Un pool por entorno AWS desplegado.
+Plan
+Cognito Essentials para disponer de Managed Login moderno; el free tier actual cubre hasta 10.000 MAU/mes para login directo/social.
+Login
+Email + contraseña; email verificado.
+Flujo SPA
+OAuth 2.0 Authorization Code + PKCE; app client sin client secret.
+Tokens
+React usa access token como Bearer para /api/v1/me/**. El email no se usa como identificador de dominio.
+Identificador
+claim sub = UserId canónico.
+Perfil público
+username/displayName continúan en DynamoDB y se crean en onboarding tras verificar email.
+La API no implementa validación de contraseñas ni recibe la contraseña. API Gateway valida el JWT contra issuer/audience de Cognito y pasa los claims verificados a la integración Lambda.
+33.6 API Gateway HTTP API
+Se utilizará API Gateway HTTP API, no REST API, porque cubre JWT authorizers/Lambda proxy y tiene menor coste y menor complejidad para este caso.
+Las rutas /api/v1/public/** no llevan authorizer; las rutas /api/v1/me/** requieren JWT authorizer de Cognito.
+La integración será Lambda proxy payload format 2.0.
+No se habilita API Gateway caching en el MVP.
+Se configurará throttling de stage y, si es necesario, límites más estrictos en endpoints de IA.
+El timeout máximo de integración de HTTP API es 30 s; esto condiciona los casos de uso sincrónicos que llaman a Bedrock.
+33.7 Lambda API: Quarkus + Java 21
+Aspecto
+Decisión inicial
+Runtime
+AWS Lambda Java 21 gestionado.
+Framework
+Quarkus + extensión AWS Lambda HTTP.
+Empaquetado
+JVM ZIP inicialmente. Native image queda como optimización futura si datos reales justifican el coste/complexidad.
+Arquitectura interna
+Modular monolith + hexagonal: domain, application, inbound HTTP, outbound DynamoDB/Bedrock/Cognito.
+Memoria inicial
+1.024 MB; ajustar mediante mediciones de duración/cold start, no por intuición.
+Timeout
+≈28 s para fallar antes del límite de 30 s de API Gateway.
+VPC
+No. DynamoDB, Bedrock, Cognito y CloudWatch se consumen como servicios AWS gestionados sin recursos privados del MVP.
+Concurrencia
+Reserved concurrency baja/moderada como guardrail inicial; revisar en beta.
+No se activa provisioned concurrency en el MVP: añade coste fijo para resolver un problema de latencia que todavía no hemos medido. Primero se medirán cold starts y duración real.
+33.8 DynamoDB
+Una tabla por entorno con el single-table design definido en las secciones 28-30.
+Capacity mode: PAY_PER_REQUEST/on-demand.
+Tres GSIs multiatributo según el diseño v0.8/v0.9.
+Cifrado en reposo gestionado por AWS; no se crea una customer-managed KMS key en el MVP.
+Point-in-time recovery se podrá activar en prod; en dev se decide en función del coste/valor del dato.
+No DAX, no Streams y no Global Tables en el MVP.
+La autorización siempre se verifica contra Recipe/META canónico; un GSI no es fuente de verdad de permisos.
+33.9 IA: Amazon Bedrock
+Aspecto
+Decisión MVP
+Modelo inicial
+Amazon Nova 2 Lite mediante perfil EU Geo inference eu.amazon.nova-2-lite-v1:0.
+API
+Bedrock Converse API.
+RecipeTextParser
+Prompt + tool schema forzado para devolver la estructura RecipeDraft; validación posterior en Java.
+RecipeAdaptationGenerator
+Prompt + tool schema para CookingPlan/Magimix; ApplianceProfile valida temperatura, tiempo, velocidad y accesorios.
+Reasoning
+Desactivado inicialmente para reducir latencia/coste; se reevaluará con tests de calidad.
+Tokens
+Límites explícitos de input/output y rechazo/recorte de textos absurdamente grandes antes de invocar el modelo.
+Modelo intercambiable
+El model ID es configuración del adaptador; cambiar de modelo no modifica domain/application.
+Nova 2 Lite no expone actualmente la característica genérica “Structured outputs” de Bedrock, pero sí tool calling. Para esquemas complejos utilizaremos un tool schema forzado y seguiremos validando el resultado en Java. La IA nunca sustituye las invariantes de dominio ni el ApplianceProfile.
+Las dos operaciones de IA del MVP serán inicialmente sincrónicas. El SDK tendrá un timeout inferior al timeout de Lambda/API Gateway. Si las mediciones muestran p95 cercano al límite de 30 s, la evolución será un job asíncrono (SQS + estado de job), no aumentar artificialmente el timeout de HTTP API.
+33.10 Trabajo asíncrono justificado: borrado de cuenta
+DELETE /me/account      |      vUser ACTIVE -> DELETING      |      +---- SendMessage ----> SQS account-cleanup                                  |                                  v                           Cleanup Worker Lambda                                  |             +--------------------+--------------------+             |                    |                    |        borrar recipes       borrar markers      borrar Cognito user             |                                         |             +--------------------+--------------------+                                  v                            User -> DELETED
+SQS Standard Queue con Dead-Letter Queue.
+El worker procesa por lotes y es idempotente/reanudable; no intenta meter todo el borrado en una transacción gigantesca.
+El endpoint responde cuando la solicitud de borrado queda aceptada; la limpieza física continúa de forma asíncrona.
+No se introduce Step Functions: para este único workflow SQS + Lambda es suficiente.
+33.11 Configuración y secretos
+Dato
+Dónde vive
+Razonamiento
+Table name, User Pool ID, app client ID, region, model/inference profile ID
+Variables de entorno Lambda / build config desde Terraform
+Son identificadores/configuración no secreta y cambian con el deployment.
+Prompts y límites iniciales
+Código versionado/configuración de aplicación
+Necesitamos trazabilidad con el commit que produce un resultado.
+Configuración mutable futura
+SSM Parameter Store Standard
+Solo si aparece una necesidad real de cambiar valores sin redeploy; Standard no tiene cargo adicional.
+API keys/DB passwords
+No existen en el MVP
+Bedrock/DynamoDB/Cognito usan IAM; por tanto no necesitamos Secrets Manager inicialmente.
+Tokens de usuario
+Solo cliente/sesión; nunca logs ni Terraform
+No almacenar tokens en backend ni en logs.
+33.12 Seguridad e IAM
+IAM least privilege: la Lambda API solo recibe acciones DynamoDB necesarias, Bedrock Invoke/Converse sobre el modelo/perfil permitido, logs y las operaciones Cognito administrativas imprescindibles.
+El cleanup worker recibe únicamente permisos de borrado/consulta necesarios y AdminDeleteUser para el User Pool correspondiente.
+S3 frontend: Block Public Access + OAC. No ACLs públicas.
+TLS obligatorio en CloudFront; se añadirá una Response Headers Policy con cabeceras de seguridad y CSP compatible con Cognito/API.
+Nunca registrar Authorization headers, access tokens, contraseñas ni rawText completo por defecto.
+DynamoDB y SQS utilizan cifrado gestionado por AWS; no se añade KMS customer-managed key hasta existir un requisito de compliance.
+No WAF dedicado en el MVP. El primer nivel anti-abuso será CloudFront/API Gateway throttling, autenticación en IA y límites de concurrencia/tokens.
+33.13 Observabilidad
+Señal
+MVP
+Logs Lambda
+JSON estructurado con request/correlation ID, use case, duración y código de resultado. Retención corta (p.ej. 14 días).
+API Gateway access logs
+Formato JSON mínimo; sin tokens ni body. Activados en dev/prod cuando aporten valor de diagnóstico.
+Métricas nativas
+Lambda errors/duration/throttles, API 4xx/5xx/latency, DynamoDB throttles, SQS age/DLQ.
+Alarmas
+Pocas y accionables: Lambda error rate, API 5xx, mensajes en DLQ. Evitar docenas de alarmas antes de tener tráfico.
+Trazas distribuidas
+X-Ray fuera del MVP; se añade solo si los logs/métricas no bastan para diagnosticar latencia.
+Métricas de IA
+Registrar modelId, useCase, latencia, tokens/coste estimado y éxito de validación; nunca el prompt completo por defecto.
+33.14 Entornos
+Entorno
+Infraestructura
+Uso
+local
+Vite + Quarkus Dev Mode + DynamoDB Local + FakeRecipeTextParser/FakeAdaptationGenerator; auth simulada en tests
+Desarrollo rápido y tests sin consumir AWS.
+dev
+Stack AWS completo en eu-south-2, incluida Cognito/Bedrock
+Integración real, pruebas end-to-end y aprendizaje AWS.
+prod
+Mismos módulos Terraform, recursos y estado separados; se crea cuando el MVP esté listo para usuarios reales
+No se mantiene duplicado desde el primer día para evitar coste y operación innecesarios.
+Para el MVP se utilizará inicialmente una sola cuenta AWS con nombres/tags y estados Terraform separados. Si el proyecto se convierte en producto con usuarios reales y equipo, se valorará separar dev/prod en cuentas AWS distintas.
+33.15 Flujo de despliegue
+Terraform crea/actualiza infraestructura. No se harán cambios permanentes desde consola sin reflejarlos después en IaC.
+Backend: Maven ejecuta tests y empaqueta Quarkus; Terraform/despliegue actualiza el ZIP y configuración de Lambda.
+Frontend: npm test/lint/build; se sincroniza dist/ al bucket S3 y se invalida solo lo necesario en CloudFront.
+OpenAPI api-v1.yaml se valida en CI y React podrá generar tipos/client a partir del contrato.
+Cuando conectemos GitHub, usaremos OIDC/federación hacia AWS en CI para evitar access keys de larga duración.
+Prod tendrá aprobación manual antes de terraform apply/deploy; dev podrá automatizarse más adelante.
+33.16 Guardrails de coste y objetivo de 10 EUR/mes
+Servicio
+Estrategia de coste
+CloudFront + S3
+Tráfico/almacenamiento mínimos para una SPA; sin servidores. CloudFront dispone además de opciones/free plan que se revisarán al desplegar.
+Cognito
+Essentials dentro del free tier actual de 10.000 MAU/mes para login directo/social en la fase esperada del proyecto.
+API Gateway HTTP API
+Pay-per-request; mucho más barato que mantener un servidor permanente para tráfico esporádico.
+Lambda
+Pay-per-request/duración; sin provisioned concurrency.
+DynamoDB
+On-demand; sin capacidad provisionada, DAX ni réplicas globales.
+Bedrock
+Principal coste variable potencial. Nova 2 Lite de bajo coste, límites de tokens, razonamiento off y endpoints IA autenticados.
+CloudWatch
+Retención corta y logs sin bodies voluminosos.
+SQS
+Volumen extremadamente bajo; solo cleanup de cuenta.
+AWS Budget mensual equivalente a ~10 EUR con alertas de coste real al 50 %, 80 % y 100 %.
+AWS Budgets sin acciones tiene monitorización/alertas sin cargo; no utilizaremos acciones automáticas de pago inicialmente.
+Throttling en API Gateway y reserved concurrency en Lambda para limitar explosiones accidentales.
+Los endpoints IA requieren autenticación y tendrán límites de payload/tokens.
+Revisión del Cost Explorer después de cada nueva pieza de infraestructura. No se añade un servicio sin estimar su coste fijo/variable.
+Con el volumen de desarrollo/beta asumido, la arquitectura debería permanecer holgadamente dentro del objetivo, pero no se fija una cifra exacta por adelantado: Bedrock depende de los tokens realmente usados y CloudWatch puede convertirse en coste relevante si se loguea en exceso. El presupuesto y las métricas son parte del diseño precisamente para detectar estas desviaciones.
+33.17 Servicios deliberadamente fuera del MVP
+Servicio/patrón
+Por qué no ahora
+Trigger para reconsiderarlo
+VPC + NAT Gateway
+No hay recursos privados que lo requieran; introduciría coste fijo y complejidad.
+RDS/OpenSearch/servicio privado u obligación de networking.
+ECS/Fargate
+Lambda cubre el tráfico esporádico y los tiempos de ejecución previstos.
+Procesos largos/streaming/concurrencia sostenida que no encajen en Lambda.
+Step Functions
+Un único workflow async sencillo se resuelve con SQS + Lambda.
+Orquestaciones multi-paso, compensaciones o waits complejos.
+WAF dedicado
+MVP pequeño y autenticado en operaciones costosas.
+Tráfico público significativo, abuso o exposición comercial.
+OpenSearch
+No hay búsqueda full-text en MVP.
+Cuando implementemos búsqueda real por título/ingredientes.
+Secrets Manager
+No hay secretos de aplicación que rotar.
+Integración futura con credenciales/API keys externas.
+Provisioned concurrency
+Coste fijo sin evidencia de necesidad.
+Cold start medido incompatible con SLO real.
+Async AI
+Más complejidad de UX/estado.
+p95 de Bedrock se acerca al límite HTTP o se introducen operaciones largas.
+33.18 Resultado de esta fase y siguiente paso
+Con esta arquitectura quedan conectadas las decisiones de producto, DDD, contrato REST y persistencia con servicios AWS concretos. El siguiente paso ya no es añadir más servicios: es diseñar la estructura física del repositorio, módulos Maven/Quarkus, proyecto React, carpeta Terraform, OpenAPI, convenciones de testing y archivos de instrucciones para agentes. Después prepararemos el entorno local en VS Code y comenzaremos el primer vertical slice.
+Referencias AWS para esta fase
+Tema
+Referencia oficial
+CloudFront + S3 privado/OAC
+https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html
+API Gateway HTTP API JWT authorizer
+https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html
+API Gateway HTTP API + Lambda proxy
+https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html
+HTTP API timeout quotas
+https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-quotas.html
+Lambda Java runtimes
+https://docs.aws.amazon.com/lambda/latest/dg/lambda-java.html
+DynamoDB pricing/on-demand
+https://aws.amazon.com/dynamodb/pricing/
+Cognito plans
+https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-sign-in-feature-plans.html
+Cognito pricing
+https://aws.amazon.com/cognito/pricing/
+Bedrock Nova 2 Lite
+https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-nova-2-lite.html
+Bedrock regional/model availability
+https://docs.aws.amazon.com/bedrock/latest/userguide/models-region-compatibility.html
+Bedrock structured output concepts
+https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html
+Parameter Store
+https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html
+AWS Budgets
+https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html
+34. Estructura del repositorio y unidades desplegables Lambda
+Esta fase define cómo se organizará físicamente el código antes de crear el repositorio. La aplicación se mantendrá como un monolito modular en cuanto a dominio y casos de uso, pero tendrá dos unidades de despliegue serverless: una Lambda HTTP para la API y una Lambda worker para el borrado asíncrono de cuentas.
+34.1 Principios de organización
+Un único repositorio (monorepo) para backend, frontend, infraestructura, OpenAPI y documentación.
+Backend Java como proyecto Maven multi-módulo.
+Domain y application no dependen de AWS, Quarkus, HTTP ni DynamoDB.
+Los adapters implementan los puertos de application/domain y aíslan SDKs y detalles de infraestructura.
+Solo los módulos lambda-api y lambda-account-cleanup son artefactos desplegables en AWS Lambda.
+Dos Lambdas no implican dos microservicios: comparten el mismo modelo de dominio y los mismos casos de uso relevantes.
+Terraform crea y configura infraestructura, pero no compila el código Java ni el frontend.
+No se utilizarán Lambda Layers para compartir código en el MVP; Maven resuelve el código compartido en build time.
+34.2 Estructura propuesta del monorepo
+recipe-app/├── README.md├── AGENTS.md├── .editorconfig├── .gitignore├── docs/│   ├── requirements.md│   ├── domain.md│   ├── architecture.md│   ├── api.md│   └── adr/├── openapi/│   └── api-v1.yaml├── backend/│   ├── pom.xml│   ├── mvnw / mvnw.cmd│   ├── domain/│   ├── application/│   ├── adapters/│   │   ├── dynamodb/│   │   ├── bedrock/│   │   ├── sqs/│   │   └── cognito/│   └── lambdas/│       ├── api/│       └── account-cleanup/├── frontend/│   ├── package.json│   ├── vite.config.ts│   ├── src/│   └── public/├── infrastructure/│   ├── modules/│   └── environments/│       ├── dev/│       └── prod/├── local/│   ├── docker-compose.yml│   └── events/└── scripts/
+La raíz del repositorio contiene contratos y documentación que deben ser visibles tanto para humanos como para agentes de coding. El backend se organiza como un reactor Maven independiente para permitir compilar o probar únicamente los módulos necesarios.
+34.3 Grafo de dependencias Maven
+domain   ↑application   ↑   ├──────────────┬──────────────┬─────────────┬─────────────┐   │              │              │             │             │adapter-       adapter-       adapter-      adapter-      (otros adapters dynamodb       bedrock          sqs         cognito       solo si aparecen)   ↑              ↑              ↑             ↑   └──────┬───────┴───────┐      │             │          │               │      │             │     lambda-api            │      │       lambda-account-cleanup                           │      │             ↑                           └──────┴─────────────┘
+Regla de dependencia: las flechas siempre apuntan hacia el núcleo. Ningún módulo de domain o application puede importar clases de un adapter o de una Lambda.
+34.4 Responsabilidad de cada módulo backend
+Módulo
+Responsabilidad
+Dependencias permitidas
+domain
+Aggregates, Value Objects, invariantes, errores de dominio y políticas puras.
+JDK y librerías de utilidad justificadas; no AWS/Quarkus.
+application
+Casos de uso, commands/queries, puertos, resultados y orquestación transaccional conceptual.
+domain.
+adapters/dynamodb
+Implementación de repositorios/read models y mapping DynamoDB ↔ dominio.
+application, domain, AWS SDK DynamoDB.
+adapters/bedrock
+Implementación de RecipeTextParser y RecipeAdaptationGenerator.
+application, domain, AWS SDK Bedrock Runtime.
+adapters/sqs
+Publicación de AccountDeletionRequested y otros mensajes futuros justificados.
+application, AWS SDK SQS.
+adapters/cognito
+Operaciones administrativas de identidad necesarias para el cleanup.
+application, AWS SDK Cognito Identity Provider.
+lambdas/api
+REST resources, DTO mapping, Problem Details, wiring CDI y bootstrap Lambda HTTP.
+application + dynamodb + bedrock + sqs.
+lambdas/account-cleanup
+Handler de eventos SQS y composición del caso de uso de borrado.
+application + dynamodb + cognito.
+34.5 Lambda HTTP de API
+El módulo backend/lambdas/api será una aplicación Quarkus desplegada mediante la extensión quarkus-amazon-lambda-http y Quarkus REST. Contendrá únicamente el adaptador HTTP y el wiring de dependencias; las reglas de negocio permanecerán fuera.
+backend/lambdas/api/├── pom.xml└── src/    ├── main/java/.../api/    │   ├── resource/    │   ├── dto/    │   ├── mapper/    │   ├── error/    │   └── config/    └── test/java/...
+Los resource/controller llaman a application use cases; nunca al SDK de DynamoDB o Bedrock directamente.
+La identidad del actor se traduce desde los claims JWT validados por API Gateway a UserId.
+El contrato HTTP se mantiene alineado con openapi/api-v1.yaml.
+El build JVM produce target/function.zip, que será el artefacto utilizado por Terraform.
+Quarkus Dev Mode se utilizará como ciclo rápido local; SAM será una comprobación adicional del empaquetado Lambda.
+34.6 Lambda worker de borrado de cuenta
+El módulo backend/lambdas/account-cleanup será una segunda aplicación Quarkus, esta vez con quarkus-amazon-lambda. Recibe eventos de SQS y ejecuta el caso de uso reanudable de borrado de cuenta.
+backend/lambdas/account-cleanup/├── pom.xml└── src/    ├── main/java/.../cleanup/    │   ├── AccountCleanupHandler.java    │   └── config/    ├── main/resources/    └── test/        └── resources/events/account-deletion.json
+El worker no expone HTTP.
+En el MVP el event source mapping usará batch size 1: el volumen esperado es mínimo y simplifica reintentos e idempotencia.
+El mensaje solo transportará identificadores y metadatos mínimos; el estado canónico se recupera de DynamoDB.
+El caso de uso deberá ser idempotente: recibir dos veces el mismo mensaje no puede provocar un estado inválido.
+No se comparte estado en memoria entre la Lambda API y el worker.
+34.7 Estructura interna por capas
+HTTP/SQS adapter      ↓application use case      ↓domain      ↓application ports      ↓outbound adapters(DynamoDB / Bedrock / SQS / Cognito)
+La separación se aplicará a nivel de dependencias Maven y también de packages. No se crearán packages genéricos tipo service/repository/model si esconden la dirección de dependencias.
+34.8 Frontend React/PWA
+frontend/src/├── app/            # routing, providers, bootstrap├── features/│   ├── auth/│   ├── recipes/│   ├── public-recipes/│   ├── adaptations/│   └── account/├── shared/│   ├── api/│   ├── components/│   ├── hooks/│   └── types/└── pwa/
+El frontend se organizará por features y consumirá DTOs del contrato REST. No importará ni intentará reproducir clases de dominio Java. Los tipos TypeScript de API podrán generarse o validarse desde OpenAPI más adelante, pero el dominio Java nunca se generará a partir de OpenAPI.
+34.9 Infraestructura Terraform
+infrastructure/├── modules/│   ├── frontend/│   ├── cognito/│   ├── api/│   ├── dynamodb/│   ├── bedrock-access/│   ├── account-cleanup/│   ├── observability/│   └── budget/└── environments/    ├── dev/    └── prod/
+Los módulos Terraform reciben rutas/hash de los function.zip ya compilados; Terraform no ejecuta Maven como parte normal del plan/apply.
+Cada Lambda tendrá su propio IAM role con permisos mínimos.
+Dev y prod reutilizan módulos, pero mantienen variables y estado separados.
+El módulo de API conecta API Gateway con lambda-api; el módulo de cleanup conecta SQS con lambda-account-cleanup.
+34.10 Flujo local de desarrollo
+Objetivo
+Herramienta / modo
+Frontend
+npm run dev (Vite).
+API en ciclo rápido
+Quarkus Dev Mode en lambda-api; localhost:8080 simula el evento HTTP Lambda/API Gateway.
+DynamoDB
+DynamoDB Local mediante Docker Compose.
+IA
+FakeRecipeTextParser/FakeRecipeAdaptationGenerator en perfil local; Bedrock real solo en dev AWS cuando toque integración.
+Auth
+Principal/JWT simulado en tests/local; Cognito real en dev AWS para E2E.
+Lambda API empaquetada
+mvn package → target/function.zip; SAM local start-api como prueba de compatibilidad.
+Worker empaquetado
+mvn package → target/function.zip; SAM local invoke con evento SQS de ejemplo.
+34.11 Estrategia de pruebas por módulo
+Nivel
+Qué se prueba
+Dependencias externas
+domain
+Invariantes, transiciones, Value Objects, políticas.
+Ninguna.
+application
+Casos de uso con repositorios/servicios fake.
+Ninguna.
+adapters
+Mapping y comportamiento del adapter; DynamoDB contra entorno local cuando aporte valor.
+DynamoDB Local; fakes para IA.
+lambda-api
+Routing, DTOs, auth context, errores y contrato REST.
+Quarkus test/mock event server.
+cleanup worker
+Deserialización SQS, idempotencia y orquestación de cleanup.
+Fixture SQS y adapters fake/local.
+E2E dev
+Flujo real desde frontend/API hasta Cognito, DynamoDB y Bedrock.
+AWS dev.
+34.12 Artefactos de build y despliegue
+backend/lambdas/api/target/function.zip                ↓         Terraform lambda-apibackend/lambdas/account-cleanup/target/function.zip                ↓      Terraform lambda-account-cleanupfrontend/dist/                ↓          Terraform / deploy S3                ↓          CloudFront invalidation
+Los artefactos se construyen antes del terraform apply. Esto mantiene separada la compilación de aplicación de la provisión de infraestructura y hace reproducible el pipeline.
+34.13 Contexto para agentes de coding
+Antes de delegar implementación a agentes, el repositorio tendrá un AGENTS.md raíz con reglas no negociables. Se mantendrá vendor-neutral; si después se utiliza Copilot, Claude Code u otro agente se podrá añadir un archivo específico que remita a estas reglas.
+Reglas mínimas de AGENTS.md- Domain y application no dependen de AWS, Quarkus ni HTTP.- No acceder a DynamoDB/Bedrock/SQS/Cognito desde controllers o handlers.- Implementar cambios de negocio mediante use cases existentes o nuevos explícitos.- No crear un nuevo servicio AWS sin ADR y actualización de Terraform/documentación.- Cambios HTTP deben actualizar openapi/api-v1.yaml y sus tests.- No generar el dominio Java desde OpenAPI.- Mantener optimistic locking y contentRevision según el diseño.- Cada cambio funcional incluye tests en el nivel adecuado.- No introducir microservicios, Lambda Layers, native image o container image sin decisión explícita.- Ejecutar tests del módulo afectado antes de dar una tarea por terminada.
+34.14 Documentación operativa para humanos y agentes
+Archivo
+Contenido esperado
+README.md
+Cómo levantar local, comandos principales y mapa del repo.
+AGENTS.md
+Restricciones de arquitectura y reglas de contribución automatizada.
+docs/domain.md
+Aggregates, invariantes y casos de uso relevantes.
+docs/architecture.md
+Arquitectura hexagonal, Lambdas, AWS y decisiones de despliegue.
+docs/api.md
+Resumen semántico del contrato HTTP; OpenAPI es el contrato técnico.
+docs/adr/
+Decisiones que cambian arquitectura o introducen tecnología/servicios.
+openapi/api-v1.yaml
+Contrato REST versionado y verificable.
+34.15 Decisiones deliberadamente pospuestas
+No separar cada Lambda en un repositorio independiente.
+No usar Lambda Layers para código Java compartido.
+No compilar a native image inicialmente.
+No desplegar las Lambdas como container images/ECR inicialmente.
+No introducir Step Functions para el cleanup.
+No crear una librería compartida publicada en un registry Maven privado.
+No crear un tercer deployable para IA; Bedrock se invoca desde lambda-api detrás de puertos.
+No montar todavía una red multiagente automática que cree PRs; primero se estabilizan estructura, tests y convenciones.
+34.16 Resultado y siguiente paso
+Con esta estructura quedan definidos los límites físicos del código y las dos unidades Lambda. El siguiente paso es preparar el entorno local y crear el skeleton real del monorepo: JDK 21, Maven Wrapper, Node/Vite, Docker/DynamoDB Local, AWS CLI, Terraform, SAM CLI y VS Code. Una vez validado el entorno, se creará el repositorio vacío con estos módulos y se implementará el primer vertical slice.
+Referencias oficiales para esta fase
+Quarkus - AWS Lambda with Quarkus REST / HTTP API: la extensión quarkus-amazon-lambda-http genera function.zip y plantillas SAM, y en dev mode levanta un mock event server compatible con el flujo HTTP Lambda.
+Quarkus - AWS Lambda: la extensión quarkus-amazon-lambda permite handlers no HTTP, CDI, live coding y genera function.zip/sam.jvm.yaml.
+AWS Lambda - Building Lambda functions with Java: runtime Java y librerías oficiales para handlers/eventos.
+AWS Lambda - Using Lambda with Amazon SQS: patrón de invocación Lambda desde SQS y eventos SQSEvent.
