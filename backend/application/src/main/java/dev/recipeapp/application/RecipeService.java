@@ -9,6 +9,9 @@ import static dev.recipeapp.application.RecipeFailure.Code.*;
 
 public final class RecipeService {
     private static final int MAX_RAW_TEXT_CODE_POINTS = 20_000;
+    public static final int DEFAULT_LIST_PAGE_SIZE = 20;
+    public static final int MAX_LIST_PAGE_SIZE = 50;
+    public static final int MAX_LIST_CURSOR_LENGTH = 2_048;
     private final RecipeRepository repository;
     private final RecipeTextParser parser;
     private final Clock clock;
@@ -40,6 +43,17 @@ public final class RecipeService {
         var recipe = repository.find(id).orElseThrow(() -> new RecipeFailure(NOT_FOUND));
         if (!recipe.ownerId().equals(actor)) throw new RecipeFailure(NOT_FOUND);
         return recipe;
+    }
+
+    public RecipePage listDrafts(String actor, String view, Integer limit, String cursor) {
+        requireActor(actor);
+        int pageSize = limit == null ? DEFAULT_LIST_PAGE_SIZE : limit;
+        if (view != null && !"DRAFT".equals(view)
+                || pageSize < 1 || pageSize > MAX_LIST_PAGE_SIZE
+                || cursor != null && (cursor.isBlank() || cursor.length() > MAX_LIST_CURSOR_LENGTH))
+            throw new RecipeFailure(VALIDATION_ERROR);
+        requireActive(repository.accountState(actor));
+        return repository.listDrafts(actor, pageSize, cursor);
     }
 
     public static void requireActive(RecipeRepository.AccountState state) {

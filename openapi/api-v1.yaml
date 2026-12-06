@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Recipe App API
-  version: 0.2.0
+  version: 0.3.0
   description: Contrato del flujo local de borradores privados. El parser es fake y la identidad de desarrollo
     solo se admite en dev/test. Cognito y Bedrock aún no están integrados; fuera de dev/test las rutas
     privadas fallan cerradas con 401.
@@ -25,6 +25,83 @@ paths:
                     - UP
                 required:
                 - status
+  /api/v1/me/recipes:
+    get:
+      operationId: listMyDraftRecipes
+      summary: List private drafts belonging to the current actor
+      description: >-
+        Only the DRAFT view is implemented. Results are ordered by updatedAt descending,
+        then recipeId descending. limit bounds evaluated index candidates, not a promised
+        number of returned items. Canonical owner/state checks may shorten a page or
+        produce an empty page with a nextCursor. The eventually consistent index is not
+        a snapshot; recent writes may require refreshing. Unknown or repeated query
+        parameters are rejected. Cursors are continuation positions, not authorization.
+      security:
+      - localDevelopmentIdentity: []
+      parameters:
+      - name: view
+        in: query
+        schema:
+          type: string
+          enum: [DRAFT]
+          default: DRAFT
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          pattern: '^[A-Za-z0-9_-]+$'
+        description: Opaque continuation from this actor, view and local table. Omit for the first page.
+      responses:
+        '200':
+          description: A bounded page of private draft summaries
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeListPage'
+        '400':
+          description: VALIDATION_ERROR, including malformed or cross-actor cursors and unsupported views
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: UNAUTHENTICATED, missing or unsupported development identity
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: PROFILE_REQUIRED, ACCOUNT_DELETING or ACCOUNT_INACTIVE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: STORAGE_UNAVAILABLE, including an unprepared local index
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: INTERNAL_ERROR without internal exception details
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/me/recipes/from-text:
     post:
       operationId: createRecipeFromText
@@ -156,6 +233,49 @@ components:
       description: Solo dev/test. Perfiles de prueba dev-user-a/dev-user-b preparados por el script local.
         No es autenticación de producción ni se acepta en prod. Sin cabecera no hay usuario por defecto.
   schemas:
+    RecipeCard:
+      type: object
+      additionalProperties: false
+      properties:
+        recipeId:
+          type: string
+        title:
+          type: string
+          maxLength: 200
+        lifecycle:
+          type: string
+          enum: [DRAFT]
+        visibility:
+          type: string
+          enum: [PRIVATE]
+        sourceType:
+          type: string
+          enum: [ORIGINAL, EXTERNAL]
+        sourceName:
+          type: string
+          maxLength: 200
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [recipeId, title, lifecycle, visibility, sourceType, createdAt, updatedAt]
+    RecipeListPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/RecipeCard'
+        nextCursor:
+          type: string
+          nullable: true
+          maxLength: 2048
+          description: Null ends traversal. An empty items array alone does not.
+      required: [items, nextCursor]
     CreateRecipeFromTextRequest:
       type: object
       additionalProperties: false

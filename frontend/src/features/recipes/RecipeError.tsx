@@ -11,13 +11,14 @@ const messages: Record<string, string> = {
   STORAGE_UNAVAILABLE: 'La API no puede acceder a la base de datos. Comprueba que DynamoDB Local está arrancado.',
   INTERNAL_ERROR: 'La API no pudo completar la operación.',
 };
-export function RecipeError({ error, creating = false }: { error: unknown; creating?: boolean }) {
+export function RecipeError({ error, creating = false, listing = false }: { error: unknown; creating?: boolean; listing?: boolean }) {
   const apiError = error instanceof RecipeApiError ? error : null;
   const uncertain = creating && apiError?.kind !== 'problem';
   const message = apiError?.problem ? (Object.hasOwn(messages, apiError.problem.code) ? messages[apiError.problem.code] : 'La API ha rechazado la operación.')
     : uncertain ? 'No hemos podido confirmar el resultado. Es posible que el borrador se haya creado. No reintentamos automáticamente para evitar duplicados.'
-      : 'No hemos podido cargar el borrador. Comprueba la conexión y que la API está arrancada.';
-  return <Feedback tone="error" title={uncertain ? 'Resultado sin confirmar' : creating ? 'No se pudo crear el borrador' : 'No se pudo abrir el borrador'}>
+      : listing ? 'No hemos podido cargar tus recetas. Comprueba la conexión y que la API está arrancada.'
+        : 'No hemos podido cargar el borrador. Comprueba la conexión y que la API está arrancada.';
+  return <Feedback tone="error" title={uncertain ? 'Resultado sin confirmar' : creating ? 'No se pudo crear el borrador' : listing ? 'No se pudieron cargar tus recetas' : 'No se pudo abrir el borrador'}>
     <p>{message}</p>
     {apiError?.problem?.traceId && <details><summary>Referencia para diagnóstico</summary><code>{apiError.problem.traceId}</code></details>}
   </Feedback>;

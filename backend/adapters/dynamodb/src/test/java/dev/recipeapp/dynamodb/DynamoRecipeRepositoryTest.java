@@ -33,7 +33,7 @@ class DynamoRecipeRepositoryTest {
             .region(Region.EU_SOUTH_2).credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("local","local")))
             .httpClientBuilder(UrlConnectionHttpClient.builder()).build();
         client.createTable(CreateTableRequest.builder().tableName(table).billingMode(BillingMode.PAY_PER_REQUEST)
-            .attributeDefinitions(AttributeDefinition.builder().attributeName("PK").attributeType(ScalarAttributeType.S).build(), AttributeDefinition.builder().attributeName("SK").attributeType(ScalarAttributeType.S).build())
+            .attributeDefinitions(DynamoRecipeSchema.attributeDefinitions()).globalSecondaryIndexes(DynamoRecipeSchema.ownedRecipeIndex())
             .keySchema(KeySchemaElement.builder().attributeName("PK").keyType(KeyType.HASH).build(), KeySchemaElement.builder().attributeName("SK").keyType(KeyType.RANGE).build()).build());
         client.waiter().waitUntilTableExists(DescribeTableRequest.builder().tableName(table).build());
     }
@@ -78,6 +78,30 @@ class DynamoRecipeRepositoryTest {
     @Test void missingTableBecomesSanitizedStorageFailure() {
         var missing = new DynamoRecipeRepository(client, "missing-" + UUID.randomUUID());
         assertEquals(RecipeFailure.Code.STORAGE_UNAVAILABLE, assertThrows(RecipeFailure.class, () -> missing.find("id")).code());
+    }
+    @Test void realIndexPaginatesOwnedDraftsInDescendingTimeAndIdOrder() {
+        var base = Instant.parse("2026-12-06T12:00:00Z");
+        for (int i = 0; i < 23; i++) repository.create(Recipe.draft("list-" + i, owner, "private text", "Title " + i,
+            List.of(), List.of(), null, base.plusNanos(i)));
+        var first = repository.listDrafts(owner, 20, null);
+        assertEquals(20, first.items().size());
+        assertEquals("list-22", first.items().getFirst().recipeId());
+        assertEquals("list-3", first.items().getLast().recipeId());
+        assertNotNull(first.nextCursor());
+        var second = repository.listDrafts(owner, 20, first.nextCursor());
+        assertEquals(List.of("list-2", "list-1", "list-0"), second.items().stream().map(RecipeSummary::recipeId).toList());
+        assertNull(second.nextCursor());
+        assertEquals(RecipeFailure.Code.VALIDATION_ERROR,
+            assertThrows(RecipeFailure.class, () -> repository.listDrafts("another-owner", 20, first.nextCursor())).code());
+        assertTrue(repository.listDrafts("another-owner", 20, null).items().isEmpty());
+    }
+    @Test void realIndexUsesRecipeIdAsTieBreakerAndCorrectlyOrdersZeroFractionInstants() {
+        var time = Instant.parse("2026-12-06T12:00:00Z");
+        for (String id : List.of("a", "z")) repository.create(Recipe.draft(id, owner, "private text", "", List.of(), List.of(), null, time));
+        repository.create(Recipe.draft("later", owner, "private text", "Later", List.of(), List.of(), null, time.plusMillis(1)));
+        var page = repository.listDrafts(owner, 2, null);
+        assertEquals(List.of("later", "z"), page.items().stream().map(RecipeSummary::recipeId).toList());
+        assertEquals("a", repository.listDrafts(owner, 2, page.nextCursor()).items().getFirst().recipeId());
     }
     private Recipe draft(String id) {
         var now = Instant.parse("2026-10-19T12:00:00Z");

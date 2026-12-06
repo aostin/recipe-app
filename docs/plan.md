@@ -13,11 +13,18 @@
    presentation components, local browser integration and independent source reviews.
    See features/private-recipe-ui.md for evidence and review/verification limits.
 
+6. Private draft listing (Mis recetas), backend/frontend/OpenAPI/local setup and
+   docs validated locally on `codex/private-recipe-list`. Java, frontend, desktop/
+   mobile browser and migration checks passed. Independent architect/reviewer
+   source reviews passed with access limits explicitly recorded in
+   [the feature record](features/private-recipe-list.md). The user finished manual
+   testing; no additional manual test outcomes were asserted.
+
 ## Siguientes propuestas, pendientes de aprobación
 
-- Private draft listing ("Mis recetas") to open recipes without preserving individual
-  links, followed by editing/confirmation. These are separate proposed deliveries;
-  neither has an approved design or implementation scope yet.
+- Edit and confirm a draft as SAVED/PRIVATE, with domain validation, versioned
+  updates and saved-recipe visibility in Mis recetas. Define the concrete design,
+  concurrency behavior and scope before implementation; it is not delivered yet.
 - Conectar GitHub y preparar el flujo de PRs (no hay remoto ni PR actualmente).
 - Completar herramientas Terraform/SAM y comprobar compatibilidad con Podman.
 - AWS dev reproducible y autenticación real con Cognito.

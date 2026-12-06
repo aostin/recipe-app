@@ -5,8 +5,9 @@ Referencia: requisitos v1.3 aportados por el usuario (5 de octubre de 2026).
 
 ## Estado
 
-Java 21/Maven backend with a local create/read private-draft workflow and a
-React/TypeScript/Vite UI validated locally. Backend evidence is recorded in
+Java 21/Maven backend with a local create/list/read private-draft workflow and a
+responsive React/TypeScript/Vite UI. Listing evidence is recorded in
+[docs/features/private-recipe-list.md](docs/features/private-recipe-list.md). Original backend evidence is recorded in
 docs/features/private-recipe-draft.md; UI progress and review evidence are in
 docs/features/private-recipe-ui.md. Identity and parsing are explicit simulations.
 El worker se empaqueta, pero rechaza las invocaciones porque el borrado de
@@ -87,7 +88,7 @@ no de conectividad con DynamoDB ni de preparación funcional del producto.
 - backend/adapters/{bedrock,sqs,cognito}: módulos reservados de salida.
 - backend/lambdas/api: HTTP, DTOs y composición.
 - backend/lambdas/account-cleanup: entrada SQS y composición.
-- frontend: responsive React/Vite create/read UI; PWA remains pending.
+- frontend: responsive React/Vite create/list/read UI; PWA remains pending.
 - infrastructure: siguiente fase Terraform, dev/prod separados.
 - openapi/api-v1.yaml: contrato implementado hasta el momento.
 - docs: requisitos, decisiones y plan de implementación.
@@ -99,7 +100,7 @@ no de conectividad con DynamoDB ni de preparación funcional del producto.
 Lee docs/agents.md para repartir trabajo y docs/plan.md para las fases.
 La presencia de archivos de roles no inicia agentes ni trabajos en segundo plano.
 El contrato del primer flujo de borradores privados está en openapi/api-v1.yaml.
-The approved React UI consumes that contract without adding HTTP operations.
+The React UI includes the private draft catalog and consumes OpenAPI 0.3.0.
 See frontend/README.md for its startup commands and current limitations.
 
 
@@ -124,6 +125,11 @@ Desde la raíz, python3 scripts/local-setup.py prepara recipe-app-local y los
 perfiles dev-user-a/dev-user-b de manera idempotente, sin sobrescribir existentes.
 Si un perfil ya estaba DELETING/DELETED, se conserva y la creación será rechazada.
 El script solo admite endpoint HTTP de loopback y usa credenciales ficticias.
+
+Setup also adds the KEYS_ONLY multi-attribute GSI1 required for listing. It preserves
+the existing table, profiles and recipes, conditionally normalizing stored update
+timestamps without changing their Instant or revisions. Run setup before starting
+the updated API; do not restart the in-memory container to upgrade the index.
 
 Variables opcionales, compartidas con la API:
 
@@ -166,8 +172,10 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 and select a development user. Create a draft or open an
-existing recipe by its identifier. Reloading requires selecting the user again.
+Open http://127.0.0.1:5173/recipes and select a development user. Browse your draft
+cards, create a draft or open its detail. `Cargar más` continues the catalog and
+`Actualizar` restarts it; recent writes can take a moment to appear in the index.
+Reloading requires selecting the user again.
 The static production build disables private operations until real authentication
 is implemented. Full setup and checks: [frontend/README.md](frontend/README.md).
 

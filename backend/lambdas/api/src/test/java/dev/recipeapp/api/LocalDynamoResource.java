@@ -8,6 +8,7 @@ import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
+import dev.recipeapp.dynamodb.DynamoRecipeSchema;
 
 public class LocalDynamoResource implements QuarkusTestResourceLifecycleManager {
     private DynamoDbClient client;
@@ -22,7 +23,7 @@ public class LocalDynamoResource implements QuarkusTestResourceLifecycleManager 
             .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("local","local")))
             .httpClientBuilder(UrlConnectionHttpClient.builder()).build();
         client.createTable(CreateTableRequest.builder().tableName(table).billingMode(BillingMode.PAY_PER_REQUEST)
-            .attributeDefinitions(AttributeDefinition.builder().attributeName("PK").attributeType(ScalarAttributeType.S).build(),AttributeDefinition.builder().attributeName("SK").attributeType(ScalarAttributeType.S).build())
+            .attributeDefinitions(DynamoRecipeSchema.attributeDefinitions()).globalSecondaryIndexes(DynamoRecipeSchema.ownedRecipeIndex())
             .keySchema(KeySchemaElement.builder().attributeName("PK").keyType(KeyType.HASH).build(),KeySchemaElement.builder().attributeName("SK").keyType(KeyType.RANGE).build()).build());
         client.waiter().waitUntilTableExists(DescribeTableRequest.builder().tableName(table).build());
         for (String actor : List.of("dev-user-a","dev-user-b"))

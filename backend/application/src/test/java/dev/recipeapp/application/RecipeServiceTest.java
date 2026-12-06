@@ -99,5 +99,6 @@ class RecipeServiceTest {
         public AccountState accountState(String owner) { return state; }
         public void create(Recipe recipe) { RecipeService.requireActive(state); data.put(recipe.recipeId(), recipe); }
         public Optional<Recipe> find(String id) { return Optional.ofNullable(data.get(id)); }
+        public RecipePage listDrafts(String owner, int limit, String cursor) { return new RecipePage(List.of(), null); }
     }
 }

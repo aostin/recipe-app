@@ -44,6 +44,7 @@ public class RecipeWiring {
                 public AccountState accountState(String owner) { throw denied(); }
                 public void create(Recipe recipe) { throw denied(); }
                 public Optional<Recipe> find(String id) { throw denied(); }
+                public dev.recipeapp.application.RecipePage listDrafts(String owner, int limit, String cursor) { throw denied(); }
             };
             return new RecipeService(unavailable, text -> { throw new RecipeFailure(RecipeFailure.Code.UNAUTHENTICATED); },
                 Clock.systemUTC(), () -> UUID.randomUUID().toString());

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useDevelopmentSession } from '../../app/DevelopmentSession';
 import { createRecipe } from '../../shared/api/recipes';
 import { Button } from '../../shared/components/Button';
@@ -46,6 +46,7 @@ export function NewRecipePage() {
     }
   }
   return <>
+    <Link className="back-link" to="/recipes">← Volver a mis recetas</Link>
     <div className="page-intro"><span className="eyebrow">UN LUGAR PARA TUS RECETAS</span><h1 id="page-heading" tabIndex={-1}>Todo empieza con<br /><em>una buena receta.</em></h1><p>Pega esa receta que quieres conservar.<br className="desktop-break" /> Nosotros le hacemos un hueco en tu cuaderno.</p></div>
     <div className="workspace">
       <Panel className="recipe-form-panel" aria-labelledby="new-recipe-title">

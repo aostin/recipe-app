@@ -1,60 +1,79 @@
-# API v1: borradores privados
+# API v1: private drafts
 
-Contrato técnico: ../openapi/api-v1.yaml (versión 0.2.0). Implementación y evidencia
-local de esta entrega en features/private-recipe-draft.md. Cognito y Bedrock aún
-no están integrados; los endpoints de confirmación/publicación/listado no existen.
+Technical contract: [OpenAPI 0.3.0](../openapi/api-v1.yaml). Local implementation
+and evidence: [create/read](features/private-recipe-draft.md) and
+[listing](features/private-recipe-list.md). Cognito and Bedrock are not integrated.
+Editing, confirmation and publication endpoints do not exist yet.
 
-## Operaciones
+## Operations
 
-| Método y ruta | Resultado |
+| Method and path | Result |
 | --- | --- |
-| GET /api/v1/status | 200, estado del proceso, sin consultar DynamoDB |
-| POST /api/v1/me/recipes/from-text | 201, borrador DRAFT/PRIVATE, Location y ETag |
-| GET /api/v1/me/recipes/{recipeId} | 200, detalle privado propio y ETag |
+| GET /api/v1/status | 200 process status, without querying DynamoDB |
+| POST /api/v1/me/recipes/from-text | 201 DRAFT/PRIVATE, Location and ETag |
+| GET /api/v1/me/recipes | 200 bounded page of the actor's private drafts, no-store |
+| GET /api/v1/me/recipes/{recipeId} | 200 own private detail and ETag |
 
-La creación acepta text no blanco (máximo 20.000 caracteres) y source opcional.
-Sin source se usa ORIGINAL; también se acepta EXTERNAL con URL opcional mientras
-sea DRAFT. Si hay URL debe ser HTTP/HTTPS; no se descarga ni se sigue. INTERNAL_COPY
-solo corresponde al futuro caso de uso de copia y no se admite aquí.
+Creation accepts nonblank text, at most 20,000 Unicode code points, and optional
+source. Omitted source means ORIGINAL. EXTERNAL accepts an optional HTTP/HTTPS URL
+while DRAFT; the server does not download it. INTERNAL_COPY is reserved for a future
+copy operation. Unknown body fields, including ownerId/lifecycle/visibility, are
+rejected. The server derives ownership from identity. Detail excludes technical
+Recipe.rawText; Ingredient.rawText is separate ingredient text.
 
-Se rechazan campos desconocidos, incluyendo ownerId, lifecycle y visibility en
-el cuerpo de creación. El servidor fija la propiedad según su contexto de actor.
-Los detalles no devuelven el rawText técnico de Recipe; Ingredient.rawText es el
-texto de cada ingrediente y es un campo distinto del modelo.
+## Collection contract
 
-## Identidad local y límites
+`GET /api/v1/me/recipes?view=DRAFT&limit=20&cursor=...`
 
-La cabecera X-Dev-User selecciona el usuario de prueba únicamente en perfiles de
-Quarkus dev/test. No hay usuario por defecto. Los perfiles locales dev-user-a y
-dev-user-b permiten comprobar el aislamiento. Esta simulación no es login ni
-validación JWT. Fuera de dev/test las rutas privadas deben fallar cerradas con
-401 mientras Cognito siga pendiente. No hay configuración para habilitar el
-bypass en producción.
+- Only DRAFT is supported; omitted view defaults to it. PRIVATE/PUBLIC views are
+  not implemented. Empty, unknown or repeated query parameters are rejected.
+- limit is 1–50, default 20. It bounds evaluated index candidates, not a promised
+  result count. Ordering is updatedAt descending, then recipeId descending.
+- Response contains items and nextCursor (string or null). Each item allowlists
+  recipeId, title, lifecycle, visibility, sourceType, optional sourceName, createdAt
+  and updatedAt. No ownerId, source URL/author, raw text, ingredients, steps or
+  revisions are exposed in cards. Incomplete drafts may have an empty title.
+- Continue while nextCursor is non-null, including after an empty filtered page.
+  Omit cursor to restart. Cursors are bounded/context-bound continuation positions,
+  not authorization credentials. Malformed or cross-actor/table cursors return 400.
+- GSI1 is eventually consistent. Canonical strongly consistent reads filter stale
+  owner/state/identity/timestamp candidates; no unbounded refill is attempted.
+  Recent writes may be temporarily absent, and concurrent updates can move items
+  between pages. Refresh starts a new traversal; it is not snapshot pagination.
+- Listing requires an ACTIVE profile. Its profile and canonical reads are separate
+  operations, not a transaction. Success uses Cache-Control: no-store.
 
-El parser fake es determinista y devuelve una estructura parcial para recorrer
-el flujo. El resultado no acredita interpretación inteligente ni una receta
-confirmada. El contenido completo de entrada se conserva técnicamente en DynamoDB.
+Example with the explicitly prepared local development profile:
 
-## Errores y lectura privada
+```bash
+curl -i 'http://localhost:8080/api/v1/me/recipes?view=DRAFT&limit=20' \
+  -H 'X-Dev-User: dev-user-a'
+```
 
-Errores de aplicación en application/problem+json: type, title, status, code,
-detail y traceId. No incluir stack traces ni contenido de la receta en el error.
+## Local identity and errors
 
-| HTTP | Código | Semántica |
+X-Dev-User selects dev-user-a or dev-user-b only in Quarkus dev/test launch modes
+and profiles. There is no default user, login or JWT validation. Packaged NORMAL
+execution and production reject private requests with 401, including collection
+requests. No setting enables the bypass in production.
+
+The fake parser derives only the title. Ingredients/steps remain empty; the
+original input is stored technically in DynamoDB. This is not AI extraction.
+
+Application failures use application/problem+json with type, title, status, code,
+detail and traceId. Errors contain neither private recipe content nor stack traces.
+
+| HTTP | Code | Meaning |
 | --- | --- | --- |
-| 400 | VALIDATION_ERROR | Entrada/JSON/campos inválidos |
-| 401 | UNAUTHENTICATED | Falta contexto de identidad válido |
-| 404 | NOT_FOUND | Receta inexistente o privada ajena; respuesta indistinguible |
-| 409 | PROFILE_REQUIRED | El actor no tiene perfil de aplicación |
-| 409 | ACCOUNT_DELETING | El perfil está en proceso de borrado |
-| 409 | ACCOUNT_INACTIVE | El perfil ya no está activo |
-| 503 | STORAGE_UNAVAILABLE | No se puede acceder a la persistencia |
-| 500 | INTERNAL_ERROR | Error inesperado sin detalles internos |
+| 400 | VALIDATION_ERROR | Invalid input, JSON, fields or continuation |
+| 401 | UNAUTHENTICATED | Missing/unsupported identity |
+| 404 | NOT_FOUND | Missing or foreign private detail, indistinguishable |
+| 409 | PROFILE_REQUIRED | No application profile |
+| 409 | ACCOUNT_DELETING | Account deletion in progress |
+| 409 | ACCOUNT_INACTIVE | Inactive account |
+| 503 | STORAGE_UNAVAILABLE | Persistence unavailable, including an unprepared index |
+| 500 | INTERNAL_ERROR | Unexpected failure, without internal details |
 
-La receta recién creada devuelve version=1 y contentRevision=1. ETag expresa la
-version entre comillas. Las mutaciones futuras usarán If-Match, pero todavía no
-se implementan en esta feature.
-
-La ejecución empaquetada (LaunchMode.NORMAL) también rechaza la identidad
-simulada aunque se configure con perfil dev/test. Ver validación en la ficha
-de feature; no existe autenticación de producción en esta entrega.
+Creation initializes version=1 and contentRevision=1. ETag quotes version.
+Listing neither changes revisions nor returns ETags for cards. Future mutations
+will need If-Match; optimistic update behavior is not implemented yet.

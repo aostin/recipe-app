@@ -32,7 +32,7 @@ export function RecipeDetailPage() {
   const visible = result?.id === recipeId ? result : null;
   const recipe = visible?.recipe;
   return <>
-    <Link className="back-link" to="/recipes/new">← Volver a nuevo borrador</Link>
+    <Link className="back-link" to="/recipes">← Volver a mis recetas</Link>
     <div className="page-intro detail-intro"><span className="eyebrow">EN TU CUADERNO</span><h1 id="page-heading" tabIndex={-1}>{recipe ? recipe.title || 'Borrador sin título' : 'Tu borrador privado'}</h1><p>Un comienzo que merece conservarse.</p>{recipe && <div className="badges"><Badge>Borrador</Badge><Badge muted><Icon name="lock" /> Privada</Badge></div>}</div>
     {!session.actor ? <Feedback title="Elige un usuario para abrir el borrador">Selecciona un usuario de desarrollo en la cabecera.</Feedback>
       : !visible ? <Feedback title="Abriendo tu borrador…">Estamos consultando la receta.</Feedback>

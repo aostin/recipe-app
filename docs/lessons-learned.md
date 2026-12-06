@@ -77,15 +77,24 @@ maintained in the same transaction as the recipe.
 
 **Decision and trade-off.** Single-table design and a denormalized relationship
 support these accesses but introduce key conventions, mappings and consistency
-obligations. Listings and their GSIs have not been implemented. An ownership marker
-prepares a future access pattern; it does not demonstrate completed account cleanup
-or solve every future query.
+obligations. The implemented private draft list uses a native multi-attribute GSI
+for owner/state/time ordering, followed by bounded canonical reads. Sorting a limited
+ownership-marker page in memory would not produce correct global time ordering.
+The extra canonical reads check current ownership/state despite index lag. They
+can produce an empty page with a continuation; pagination must follow the query's
+last evaluated position, not the last displayed card. This is not a snapshot.
+The marker still prepares future cleanup; cleanup itself is not implemented.
+
+**Representation trade-off.** Instant strings with variable fractions are not
+reliably sortable by time. Storage uses exactly nine UTC fractional digits. Local
+normalization pads the fraction without losing nanoseconds and conditionally updates
+only that field, preserving the logical Instant, content and both revisions.
 
 **Practice question.** “Which queries do you need before choosing the keys?” Explain
 how owner listings or a public catalog would affect keys, indexes and write costs.
 
 **Evidence.** [Keys, markers and GetItem](../backend/adapters/dynamodb/src/main/java/dev/recipeapp/dynamodb/DynamoRecipeRepository.java)
-and [first-flow ADR](adr/0002-private-draft-local.md).
+and [listing ADR and alternatives](adr/0003-private-draft-list.md).
 
 ## 4. Authentication and resource authorization are separate decisions
 
@@ -130,6 +139,11 @@ relevant tests: report what ran, not just the final status.
 **Actual failure.** The suite passed, but the startup command failed because the
 parent POM had lost pluginManagement for the quarkus prefix. The operational check
 caught a configuration problem that the code tests did not cover.
+
+The list's mocked query tests also passed while real DynamoDB Local rejected the
+SDK request's explicit empty start key. Omitting that parameter on the first page
+fixed it; real pagination/tie-breaker integration tests now exercise both initial
+and continued queries. A mock proves intent, not the service's acceptance of a request.
 
 **Practice question.** “What have you not tested?” DynamoDB Local does not establish
 IAM configuration, cloud latency, operational limits or deployed AWS integration.
@@ -242,6 +256,6 @@ could address uncertain creation outcomes; they are not implemented in this deli
 
 version, contentRevision and ETag are initialized. Editing with If-Match and
 adaptation invalidation require later features. Real Cognito, IAM, deployment,
-cost/operations, GSIs, Bedrock inference and AI security evaluation are also pending.
+cost/operations, cloud GSI operations, Bedrock inference and AI security evaluation are also pending.
 Add lessons when meaningful decisions or evidence emerge, without presenting those
 capabilities as completed experience.

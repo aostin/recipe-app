@@ -14,7 +14,15 @@ El adapter DynamoDB escribe Recipe/META y USER#owner/OWNED_RECIPE#recipeId con
 TransactWriteItems y ConditionCheck del perfil ACTIVE. La creación de la receta
 es condicional para evitar sobrescrituras. Las lecturas privadas son consistentes
 en la tabla base y comprueban propiedad; no se usan scans ni índices para detalle.
-No hacen falta GSIs hasta abordar los listados del producto.
+
+Private draft listing now uses native multi-attribute GSI1 (ownerId/lifecycle/
+visibility, then updatedAt/recipeId) with KEYS_ONLY projection. A bounded descending
+query discovers candidates; strongly consistent canonical summary reads reconcile
+owner, identity, state and timestamp. It does not scan or refill filtered pages.
+The cursor follows LastEvaluatedKey even when every candidate was filtered. Stored
+updatedAt uses fixed nine-digit UTC fractions for lexical ordering, preserving its
+logical Instant and revisions. See [ADR 0003](adr/0003-private-draft-list.md) for
+alternatives, local migration and eventual-consistency limits.
 
 En local se usa DynamoDB Local y un parser determinista fake. Solo dev/test
 pueden usar identidad simulada por X-Dev-User; el comportamiento fuera de esos
@@ -48,9 +56,9 @@ de feature; no existe autenticación de producción en esta entrega.
 ## Local frontend boundary
 
 The approved React/TypeScript/Vite UI uses React Router for canonical creation and
-detail URLs, and native fetch for the existing REST DTOs. Vite's loopback-only dev
+list/detail URLs, and native fetch for the REST DTOs. Vite's loopback-only dev
 server proxies relative `/api` requests to the local Quarkus API. This is local
-tooling; it does not add a cloud service, change the HTTP contract or establish
+tooling; it does not add a cloud service or establish
 production hosting. Frontend private operations are disabled in production builds.
 
 The in-memory development session has no default actor. Actor changes synchronously
@@ -64,3 +72,5 @@ own form state, transport validation and error messages; the HTTP module owns DT
 and request decoding. Business invariants and persistence remain in the backend.
 See [the UI feature record](features/private-recipe-ui.md) for validation and review
 status, and [frontend usage](../frontend/README.md) for local operation.
+The [listing record](features/private-recipe-list.md) covers the new collection
+endpoint, read model, cursor and refresh/append concurrency strategy.

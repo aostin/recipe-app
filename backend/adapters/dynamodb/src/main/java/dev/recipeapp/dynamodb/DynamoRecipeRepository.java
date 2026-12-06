@@ -63,6 +63,10 @@ public final class DynamoRecipeRepository implements RecipeRepository {
         } catch (SdkException failure) { throw new RecipeFailure(STORAGE_UNAVAILABLE, failure); }
     }
 
+    public dev.recipeapp.application.RecipePage listDrafts(String owner, int limit, String cursor) {
+        return new DynamoRecipeListing(client, table).listDrafts(owner, limit, cursor);
+    }
+
     public static Map<String, AttributeValue> key(String pk, String sk) { return Map.of("PK", s(pk), "SK", s(sk)); }
     public static AttributeValue s(String value) { return AttributeValue.builder().s(value).build(); }
     private static AttributeValue n(long value) { return AttributeValue.builder().n(Long.toString(value)).build(); }
@@ -75,7 +79,7 @@ public final class DynamoRecipeRepository implements RecipeRepository {
         item.put("recipeId", s(recipe.recipeId())); item.put("ownerId", s(recipe.ownerId()));
         item.put("rawText", s(recipe.rawText())); item.put("title", s(recipe.title()));
         item.put("lifecycle", s(recipe.lifecycle())); item.put("visibility", s(recipe.visibility()));
-        item.put("createdAt", s(recipe.createdAt().toString())); item.put("updatedAt", s(recipe.updatedAt().toString()));
+        item.put("createdAt", s(recipe.createdAt().toString())); item.put("updatedAt", s(DynamoRecipeSchema.timestamp(recipe.updatedAt())));
         item.put("version", n(recipe.version())); item.put("contentRevision", n(recipe.contentRevision()));
         var source = new HashMap<String, AttributeValue>();
         source.put("type", s(recipe.provenance().type().name()));

@@ -54,7 +54,7 @@ test('creation, direct reload and owner isolation against the real local API', a
       const operations = [
         { PK: { S: `RECIPE#${recipeId}` }, SK: { S: 'META' } },
         { PK: { S: 'USER#dev-user-a' }, SK: { S: `OWNED_RECIPE#${recipeId}` } },
-      ].map(Key => ({ Delete: { TableName: 'recipe-app-local', Key,
+      ].map(Key => ({ Delete: { TableName: process.env.RECIPE_E2E_TABLE ?? 'recipe-app-local', Key,
         ConditionExpression: 'recipeId = :id', ExpressionAttributeValues: { ':id': { S: recipeId } } } }));
       const env: NodeJS.ProcessEnv = { ...process.env, AWS_ACCESS_KEY_ID: 'local', AWS_SECRET_ACCESS_KEY: 'local', AWS_EC2_METADATA_DISABLED: 'true' };
       delete env.AWS_PROFILE;

@@ -14,6 +14,8 @@ class ProductionIdentityTest {
         public String getConfigProfile() { return "prod"; }
     }
     @Test void validDevelopmentHeaderCannotAuthenticateInProduction() {
+        given().header("X-Dev-User","dev-user-a").get("/api/v1/me/recipes").then()
+            .statusCode(401).contentType("application/problem+json").body("code",equalTo("UNAUTHENTICATED"));
         given().header("X-Dev-User","dev-user-a").get("/api/v1/me/recipes/absent").then()
             .statusCode(401).contentType("application/problem+json").body("code",equalTo("UNAUTHENTICATED"));
         given().header("X-Dev-User","dev-user-a").contentType("application/json").body("{\"text\":\"text\"}")

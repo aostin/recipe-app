@@ -1,6 +1,12 @@
 export type DevActor = 'dev-user-a' | 'dev-user-b';
 export type RecipeSource = { type: 'ORIGINAL' | 'EXTERNAL'; sourceUrl?: string; sourceName?: string; sourceAuthor?: string };
 export type CreateRecipeRequest = { text: string; source: RecipeSource };
+export type RecipeCardData = {
+  recipeId: string; title: string; lifecycle: 'DRAFT'; visibility: 'PRIVATE';
+  sourceType: 'ORIGINAL' | 'EXTERNAL'; sourceName?: string; createdAt: string; updatedAt: string;
+};
+export type RecipeListPageData = { items: RecipeCardData[]; nextCursor: string | null };
+const DEFAULT_RECIPE_PAGE_SIZE = 20;
 export type RecipeDetail = {
   recipeId: string; ownerId: string; lifecycle: 'DRAFT'; visibility: 'PRIVATE'; title: string;
   ingredients: { rawText: string; name?: string; quantity?: number; unit?: string; notes?: string }[];
@@ -27,11 +33,11 @@ function isRecipe(value: unknown): value is RecipeDetail {
     && Array.isArray(value.steps) && value.steps.every(item => object(item) && Number.isInteger(item.order)
       && Number(item.order) > 0 && typeof item.instruction === 'string');
 }
-async function request(path: string, actor: DevActor, signal: AbortSignal, payload?: CreateRecipeRequest): Promise<RecipeDetail> {
+async function requestJSON(url: string, actor: DevActor, signal: AbortSignal, payload?: CreateRecipeRequest): Promise<unknown> {
   if (!import.meta.env.DEV) throw new RecipeApiError('unavailable');
   let response: Response;
   try {
-    response = await fetch(`/api/v1/me/recipes/${path}`, {
+    response = await fetch(url, {
       method: payload ? 'POST' : 'GET', signal, cache: 'no-store',
       headers: { 'X-Dev-User': actor, ...(payload ? { 'Content-Type': 'application/json' } : {}) },
       ...(payload ? { body: JSON.stringify(payload) } : {}),
@@ -49,8 +55,32 @@ async function request(path: string, actor: DevActor, signal: AbortSignal, paylo
     }
     throw new RecipeApiError('response');
   }
-  if (response.status !== (payload ? 201 : 200) || !isRecipe(body) || body.ownerId !== actor) throw new RecipeApiError('response');
+  if (response.status !== (payload ? 201 : 200)) throw new RecipeApiError('response');
+  return body;
+}
+async function request(path: string, actor: DevActor, signal: AbortSignal, payload?: CreateRecipeRequest): Promise<RecipeDetail> {
+  const body = await requestJSON(`/api/v1/me/recipes/${path}`, actor, signal, payload);
+  if (!isRecipe(body) || body.ownerId !== actor) throw new RecipeApiError('response');
   return body;
 }
 export const createRecipe = (actor: DevActor, payload: CreateRecipeRequest, signal: AbortSignal) => request('from-text', actor, signal, payload);
 export const getRecipe = (actor: DevActor, id: string, signal: AbortSignal) => request(encodeURIComponent(id), actor, signal);
+
+function isCard(value: unknown): value is RecipeCardData {
+  return object(value) && typeof value.recipeId === 'string' && value.recipeId.trim().length > 0
+    && typeof value.title === 'string' && value.lifecycle === 'DRAFT' && value.visibility === 'PRIVATE'
+    && (value.sourceType === 'ORIGINAL' || value.sourceType === 'EXTERNAL') && optionalText(value.sourceName)
+    && typeof value.createdAt === 'string' && Number.isFinite(Date.parse(value.createdAt))
+    && typeof value.updatedAt === 'string' && Number.isFinite(Date.parse(value.updatedAt));
+}
+
+export async function listRecipes(actor: DevActor, cursor: string | null, signal: AbortSignal): Promise<RecipeListPageData> {
+  const parameters = new URLSearchParams({ view: 'DRAFT', limit: String(DEFAULT_RECIPE_PAGE_SIZE) });
+  if (cursor !== null) parameters.set('cursor', cursor);
+  const body = await requestJSON(`/api/v1/me/recipes?${parameters}`, actor, signal);
+  if (!object(body) || !Array.isArray(body.items) || body.items.length > DEFAULT_RECIPE_PAGE_SIZE
+      || !body.items.every(isCard) || !(body.nextCursor === null || typeof body.nextCursor === 'string'
+        && body.nextCursor.length <= 2048 && /^[A-Za-z0-9_-]+$/.test(body.nextCursor))
+      || cursor !== null && body.nextCursor === cursor) throw new RecipeApiError('response');
+  return { items: body.items, nextCursor: body.nextCursor };
+}

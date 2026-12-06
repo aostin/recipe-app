@@ -23,6 +23,14 @@ adapter DynamoDB, no una entidad ni un repositorio del dominio.
 El núcleo Java no depende de Quarkus, HTTP, CDI, AWS ni DynamoDB. Los fakes sirven
 para verificar orquestación; no representan capacidades de interpretación IA.
 
+## Private draft listing
+
+The list is a read operation over the actor's DRAFT/PRIVATE recipes. The application
+requires an ACTIVE account and returns a thin summary read model. It does not
+introduce domain entities, change state or increment version/contentRevision.
+Storage timestamp normalization changes only representation, not the Instant.
+Index/cursor details belong to the adapter; see [ADR 0003](adr/0003-private-draft-list.md).
+
 ## Reglas para la evolución del MVP
 
 - El lifecycle DRAFT/SAVED es independiente de visibility PRIVATE/PUBLIC.

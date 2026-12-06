@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRecipe, getRecipe, RecipeApiError } from './recipes';
+import { createRecipe, getRecipe, listRecipes, RecipeApiError } from './recipes';
 import { recipeFixture } from '../../test/recipeFixture';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
@@ -47,5 +47,21 @@ describe('recipe HTTP boundary', () => {
     vi.stubGlobal('fetch', fetch);
     await expect(getRecipe('dev-user-a', 'recipe-1', new AbortController().signal)).rejects.toMatchObject({ kind: 'unavailable' });
     expect(fetch).not.toHaveBeenCalled();
+  });
+  it('lists only through the actor-scoped endpoint with opaque cursor encoding', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [], nextCursor: null })));
+    vi.stubGlobal('fetch', fetch);
+    await listRecipes('dev-user-a', 'opaque_next', new AbortController().signal);
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/me/recipes?view=DRAFT&limit=20&cursor=opaque_next');
+    expect(fetch.mock.calls[0][1]).toMatchObject({ method: 'GET', cache: 'no-store', headers: { 'X-Dev-User': 'dev-user-a' } });
+  });
+  it('rejects malformed or repeated list continuations instead of looping', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ items: [], nextCursor: 'same' })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ items: [{ recipeId: 'x' }], nextCursor: null })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ items: [], nextCursor: '' })));
+    vi.stubGlobal('fetch', fetch);
+    for (const cursor of ['same', null, null]) {
+      await expect(listRecipes('dev-user-a', cursor, new AbortController().signal)).rejects.toMatchObject({ kind: 'response' });
+    }
   });
 });
