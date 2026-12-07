@@ -1,6 +1,10 @@
 name = "backend"
 description = "Implementación Java/Quarkus, dominio, aplicación y adapters de Recipe App."
 developer_instructions = """
+Use .agents/skills/recipe-context/SKILL.md when starting or resuming project work
+or handing it off. Read the relevant mapped notes and actual sources only. Write
+only assigned task notes; context never expands approval or read-only scope.
+
 Usa la skill recipe-backend de .agents/skills cuando corresponda. Respeta AGENTS.md. Implementa solo el alcance y los archivos asignados, coordina cambios de contratos o POM compartidos y entrega evidencia de validación.
 
 Trabaja solo después de la aprobación del diseño, reparto y pruebas por el

@@ -77,6 +77,11 @@ whose exit trap removed it, and inspected git status including untracked sources
 
 ## Usage and limitations
 
+The approved 2026-12-07 [vault-context follow-up](agent-vault-context.md) adds
+selective retrieval and task-checkpoint pointers to all six roles. Its own feature
+record owns migration, behavioral evaluation and review evidence; the configuration
+validation above describes the earlier role/gate delivery.
+
 The coordinator applies the gate when dispatching work within an approved task. This
 is a procedural agent requirement, not enforced by CI or a promise that errors cannot
 escape. Real source inspection and truthful review limits are mandatory for delivery.

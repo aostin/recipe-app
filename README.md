@@ -179,6 +179,16 @@ Reloading requires selecting the user again.
 The static production build disables private operations until real authentication
 is implemented. Full setup and checks: [frontend/README.md](frontend/README.md).
 
+## Documentation in Obsidian
+
+Open `docs/` as an existing Obsidian vault, then open [the documentation index](docs/README.md).
+The same Markdown files remain editable in VS Code and tracked in Git. Relative
+Markdown link settings are shared; personal Obsidian state stays local.
+See [the setup guide](docs/obsidian.md) for Linux/Windows WSL paths, built-in tools
+and limitations, and [the delivery record](docs/features/obsidian-vault.md) for checks.
+Agents start from [the context map](docs/agent-context/README.md), retrieve relevant
+notes and actual sources, and use [task checkpoints](docs/work/README.md) for handoffs.
+
 ## Technical explanations and lessons learned
 
 Significant deliveries include an English explanation of code, architecture,

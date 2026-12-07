@@ -14,3 +14,8 @@ frontend/test-results/
 crash.log
 *.log
 .DS_Store
+
+# Obsidian: share link conventions, keep device/plugin state local.
+/docs/.obsidian/*
+!/docs/.obsidian/app.json
+/docs/.trash/

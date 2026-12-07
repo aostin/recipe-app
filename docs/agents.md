@@ -26,6 +26,18 @@ Skills compartidas en .agents/skills/, reglas generales en AGENTS.md.
 6. Presentar resultado, pruebas, límites y explicación de cambios importantes.
    Fusionar la PR solo cuando el usuario lo indique explícitamente.
 
+## Focused vault context
+
+For project starts, resumes and handoffs, use the explicitly selected
+[recipe-context skill](../.agents/skills/recipe-context/SKILL.md) and
+[context map](agent-context/README.md). Role files point to the same procedure.
+The map routes to existing canonical sources; it is not a global memory dump.
+[Task checkpoints](work/README.md) hold concise resumable state with assigned
+owners, source scope and freshness information. Notes do not replace user approval,
+mandatory repository rules, actual source inspection or current validation.
+No running Obsidian instance or MCP service is needed. Missing tool access must
+be reported; supplied source snapshots support only explicitly bounded reviews.
+
 ## Propuesta antes de implementar
 
 - Problema, resultado esperado, alcance y exclusiones.

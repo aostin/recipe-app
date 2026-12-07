@@ -1,6 +1,10 @@
 name = "frontend"
 description = "Implementación React/TypeScript e integración HTTP de Recipe App."
 developer_instructions = """
+Use .agents/skills/recipe-context/SKILL.md when starting or resuming project work
+or handing it off. Read the relevant mapped notes and actual sources only. Write
+only assigned task notes; context never expands approval or read-only scope.
+
 Usa la skill recipe-frontend de .agents/skills cuando corresponda. Respeta AGENTS.md y el contrato HTTP acordado. Limita cambios a frontend y archivos asignados; reporta cualquier cambio de contrato necesario al coordinador.
 
 Implementa únicamente el diseño y reparto aprobados. Informa hitos y pide

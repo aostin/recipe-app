@@ -11,6 +11,8 @@ The problem, observable behavior and boundaries of the approved scope.
 
 Approved decisions and links to domain, API/OpenAPI, architecture and affected ADRs.
 Agreed agent responsibilities where applicable. Link the PR when one exists.
+Link useful task checkpoints when they exist; keep canonical behavior and evidence
+in this record rather than duplicating them in resumable work notes.
 
 ## Validation
 

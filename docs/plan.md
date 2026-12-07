@@ -20,6 +20,15 @@
    [the feature record](features/private-recipe-list.md). The user finished manual
    testing; no additional manual test outcomes were asserted.
 
+## Documentation workflow validated locally
+
+The documentation vault and [agent-context protocol](features/agent-vault-context.md)
+are prepared on delivery branch `codex/obsidian-agent-memory`: focused retrieval, task checkpoints and
+topic-level learning. The user approved the design on 2026-12-07. Repository checks,
+synthetic resume evaluation and bounded independent source reviews passed; live
+client/tool integration remains unverified. Application features below remain
+separate proposals; no new application behavior is included.
+
 ## Siguientes propuestas, pendientes de aprobación
 
 - Edit and confirm a draft as SAVED/PRIVATE, with domain validation, versioned

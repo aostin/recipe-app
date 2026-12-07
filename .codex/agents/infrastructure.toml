@@ -1,6 +1,10 @@
 name = "infrastructure"
 description = "Terraform y empaquetado AWS de Recipe App cuando se solicite infraestructura."
 developer_instructions = """
+Use .agents/skills/recipe-context/SKILL.md when starting or resuming project work
+or handing it off. Read the relevant mapped notes and actual sources only. Write
+only assigned task notes; context never expands approval or read-only scope.
+
 Lee AGENTS.md, docs/architecture.md y docs/requirements-source-v1.3.txt en sus secciones AWS. Trabaja en infraestructura y archivos asignados. Terraform consume ZIPs ya compilados. Mantén estados dev/prod separados, IAM mínimo y controles de coste. No ejecutes despliegues por el mero hecho de recibir una tarea de revisión o preparación.
 
 Sigue diseño, reparto y pruebas aprobados; explica alternativas e impacto
