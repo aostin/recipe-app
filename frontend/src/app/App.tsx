@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { RecipeEditPage } from '../features/recipes/RecipeEditPage';
 import { RecipeListPage } from '../features/recipes/RecipeListPage';
 import { NewRecipePage } from '../features/recipes/NewRecipePage';
 import { RecipeDetailPage } from '../features/recipes/RecipeDetailPage';
@@ -22,6 +23,7 @@ function Workspace() {
           <Route path="/" element={<Navigate to="/recipes" replace />} />
           <Route path="/recipes" element={<RecipeListPage />} />
           <Route path="/recipes/new" element={<NewRecipePage />} />
+          <Route path="/recipes/:recipeId/edit" element={<RecipeEditPage />} />
           <Route path="/recipes/:recipeId" element={<RecipeDetailPage />} />
           <Route path="*" element={<div className="not-found"><h1 id="page-heading" tabIndex={-1}>Esta página no está en el cuaderno.</h1><Link className="text-link" to="/recipes/new">Crear un borrador</Link></div>} />
         </Routes></div>

@@ -10,6 +10,8 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.UriInfo;
+import jakarta.ws.rs.core.HttpHeaders;
+import java.util.ArrayList;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -40,7 +42,7 @@ public class RecipeResource {
                 pageSize = Integer.valueOf(limit);
             } catch (NumberFormatException invalid) { throw new RecipeFailure(VALIDATION_ERROR); }
         }
-        var page = service.listDrafts(owner, view, pageSize, cursor);
+        var page = service.listRecipes(owner, view, pageSize, cursor);
         var body = new LinkedHashMap<String, Object>();
         body.put("items", page.items().stream().map(RecipeResource::summary).toList());
         body.put("nextCursor", page.nextCursor());
@@ -63,13 +65,71 @@ public class RecipeResource {
         }
         var recipe = service.createFromText(actor, text, source);
         return Response.created(URI.create("/api/v1/me/recipes/" + recipe.recipeId()))
-            .tag(Long.toString(recipe.version())).entity(detail(recipe)).build();
+            .tag(Long.toString(recipe.version())).header("Cache-Control", "no-store").entity(detail(recipe)).build();
     }
 
     @GET @Path("/{recipeId}")
     public Response get(@HeaderParam("X-Dev-User") String actor, @PathParam("recipeId") String id) {
         var recipe = service.get(DevIdentity.require(actor), id);
-        return Response.ok(detail(recipe)).tag(Long.toString(recipe.version())).build();
+        return Response.ok(detail(recipe)).tag(Long.toString(recipe.version())).header("Cache-Control", "no-store").build();
+    }
+
+    @PUT @Path("/{recipeId}") @Consumes(MediaType.APPLICATION_JSON)
+    public Response update(@HeaderParam("X-Dev-User") String actor, @PathParam("recipeId") String id,
+            @Context HttpHeaders headers, JsonNode input) {
+        return mutate(actor, id, headers, input, false);
+    }
+
+    @POST @Path("/{recipeId}/confirm") @Consumes(MediaType.APPLICATION_JSON)
+    public Response confirm(@HeaderParam("X-Dev-User") String actor, @PathParam("recipeId") String id,
+            @Context HttpHeaders headers, JsonNode input) {
+        return mutate(actor, id, headers, input, true);
+    }
+
+    private Response mutate(String actor, String id, HttpHeaders headers, JsonNode input, boolean confirm) {
+        String owner = DevIdentity.require(actor);
+        var matches = headers.getRequestHeader("If-Match");
+        long version;
+        try {
+            if (matches == null || matches.size() != 1 || !matches.getFirst().matches("\"[1-9][0-9]*\""))
+                throw new IllegalArgumentException();
+            String value = matches.getFirst();
+            version = Long.parseLong(value.substring(1, value.length() - 1));
+        } catch (IllegalArgumentException invalid) { throw new RecipeFailure(VALIDATION_ERROR); }
+        Recipe.Content content;
+        try { content = editable(input); }
+        catch (IllegalArgumentException | NullPointerException invalid) { throw new RecipeFailure(VALIDATION_ERROR); }
+        var recipe = service.update(owner, id, version, content, confirm);
+        return Response.ok(detail(recipe)).tag(Long.toString(recipe.version())).header("Cache-Control", "no-store").build();
+    }
+
+    private static Recipe.Content editable(JsonNode input) {
+        fields(input, Set.of("title", "ingredients", "steps", "provenance"));
+        var ingredients = new ArrayList<Recipe.Ingredient>();
+        var ingredientNodes = input.get("ingredients");
+        var stepNodes = input.get("steps");
+        if (ingredientNodes == null || !ingredientNodes.isArray() || ingredientNodes.size() > Recipe.MAX_INGREDIENTS
+                || stepNodes == null || !stepNodes.isArray() || stepNodes.size() > Recipe.MAX_STEPS)
+            throw new RecipeFailure(VALIDATION_ERROR);
+        for (var node : ingredientNodes) {
+            fields(node, Set.of("rawText", "name", "quantity", "unit", "notes"));
+            var quantity = node.get("quantity");
+            if (quantity != null && !quantity.isNull() && !quantity.isNumber()) throw new RecipeFailure(VALIDATION_ERROR);
+            ingredients.add(new Recipe.Ingredient(string(node, "rawText", true), string(node, "name", false),
+                quantity == null || quantity.isNull() ? null : quantity.decimalValue(), string(node, "unit", false), string(node, "notes", false)));
+        }
+        var steps = new ArrayList<Recipe.Step>();
+        for (var node : stepNodes) {
+            fields(node, Set.of("order", "instruction"));
+            var order = node.get("order");
+            if (order == null || !order.isIntegralNumber() || !order.canConvertToInt()) throw new RecipeFailure(VALIDATION_ERROR);
+            steps.add(new Recipe.Step(order.intValue(), string(node, "instruction", true)));
+        }
+        var source = input.get("provenance");
+        fields(source, Set.of("type", "sourceUrl", "sourceName", "sourceAuthor"));
+        return new Recipe.Content(string(input, "title", true), ingredients, steps,
+            new Recipe.Provenance(Recipe.SourceType.valueOf(string(source, "type", true)), string(source, "sourceUrl", false),
+                string(source, "sourceName", false), string(source, "sourceAuthor", false)));
     }
 
     private static void fields(JsonNode node, Set<String> allowed) {
@@ -79,6 +139,7 @@ public class RecipeResource {
     }
     private static String string(JsonNode node, String key, boolean required) {
         if (!node.has(key)) { if (required) throw new RecipeFailure(VALIDATION_ERROR); return null; }
+        if (!required && node.get(key).isNull()) return null;
         if (!node.get(key).isTextual()) throw new RecipeFailure(VALIDATION_ERROR);
         return node.get(key).textValue();
     }
@@ -88,7 +149,7 @@ public class RecipeResource {
         var fields = new LinkedHashMap<String, Object>();
         fields.put("recipeId", recipe.recipeId());
         fields.put("title", recipe.title());
-        fields.put("lifecycle", "DRAFT");
+        fields.put("lifecycle", recipe.state().name());
         fields.put("visibility", "PRIVATE");
         fields.put("sourceType", recipe.sourceType().name());
         optional(fields, "sourceName", recipe.sourceName());

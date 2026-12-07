@@ -21,7 +21,7 @@ public class ProblemMapper implements ExceptionMapper<Throwable> {
             case VALIDATION_ERROR -> 400;
             case UNAUTHENTICATED -> 401;
             case NOT_FOUND -> 404;
-            case PROFILE_REQUIRED, ACCOUNT_DELETING, ACCOUNT_INACTIVE -> 409;
+            case PROFILE_REQUIRED, ACCOUNT_DELETING, ACCOUNT_INACTIVE, VERSION_CONFLICT -> 409;
             case STORAGE_UNAVAILABLE -> 503;
             case INTERNAL_ERROR -> 500;
         };
@@ -29,7 +29,7 @@ public class ProblemMapper implements ExceptionMapper<Throwable> {
         String title = switch (status) {
             case 400 -> "Invalid request"; case 401 -> "Authentication required"; case 404 -> "Recipe not found";
             case 405 -> "Method not allowed"; case 415 -> "Unsupported media type";
-            case 409 -> "Account unavailable"; case 503 -> "Storage unavailable"; default -> status < 500 ? "Invalid request" : "Internal error";
+            case 409 -> code == VERSION_CONFLICT ? "Recipe version conflict" : "Account unavailable"; case 503 -> "Storage unavailable"; default -> status < 500 ? "Invalid request" : "Internal error";
         };
         var response = Response.status(status).type("application/problem+json")
             .entity(new Problem("about:blank", title, status, code.name(), title, UUID.randomUUID().toString()));

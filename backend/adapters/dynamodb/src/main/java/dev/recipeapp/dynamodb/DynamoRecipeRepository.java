@@ -1,5 +1,6 @@
 package dev.recipeapp.dynamodb;
 
+import dev.recipeapp.application.RecipeView;
 import dev.recipeapp.application.RecipeFailure;
 import dev.recipeapp.application.RecipeRepository;
 import dev.recipeapp.application.RecipeService;
@@ -56,15 +57,38 @@ public final class DynamoRecipeRepository implements RecipeRepository {
         } catch (SdkException failure) { throw new RecipeFailure(STORAGE_UNAVAILABLE, failure); }
     }
 
+    public void update(Recipe recipe, long expectedVersion, Recipe.Lifecycle expectedState) {
+        try {
+            client.transactWriteItems(TransactWriteItemsRequest.builder().transactItems(
+                TransactWriteItem.builder().conditionCheck(ConditionCheck.builder().tableName(table)
+                    .key(key("USER#" + recipe.ownerId(), "PROFILE")).conditionExpression("#status = :active")
+                    .expressionAttributeNames(Map.of("#status", "status"))
+                    .expressionAttributeValues(Map.of(":active", s("ACTIVE"))).build()).build(),
+                TransactWriteItem.builder().put(Put.builder().tableName(table).item(encode(recipe))
+                    .conditionExpression("#owner = :owner AND #entity = :entity AND #version = :version AND #state = :state AND #visibility = :private")
+                    .expressionAttributeNames(Map.of("#owner", "ownerId", "#entity", "entityType", "#version", "version", "#state", "lifecycle", "#visibility", "visibility"))
+                    .expressionAttributeValues(Map.of(":owner", s(recipe.ownerId()), ":entity", s("RECIPE"), ":version", n(expectedVersion),
+                        ":state", s(expectedState.name()), ":private", s("PRIVATE"))).build()).build()).build());
+        } catch (TransactionCanceledException failure) {
+            if (failure.cancellationReasons().stream().anyMatch(reason -> "ConditionalCheckFailed".equals(reason.code()))) {
+                var current = find(recipe.recipeId()).filter(value -> value.ownerId().equals(recipe.ownerId()));
+                if (current.isEmpty()) throw new RecipeFailure(NOT_FOUND);
+                RecipeService.requireActive(accountState(recipe.ownerId()));
+                throw new RecipeFailure(VERSION_CONFLICT);
+            }
+            throw new RecipeFailure(STORAGE_UNAVAILABLE, failure);
+        } catch (SdkException failure) { throw new RecipeFailure(STORAGE_UNAVAILABLE, failure); }
+    }
+
     public Optional<Recipe> find(String id) {
         try {
             var item = client.getItem(GetItemRequest.builder().tableName(table).key(key("RECIPE#" + id, "META")).consistentRead(true).build()).item();
             return item.isEmpty() ? Optional.empty() : Optional.of(decode(item));
-        } catch (SdkException failure) { throw new RecipeFailure(STORAGE_UNAVAILABLE, failure); }
+        } catch (SdkException | IllegalArgumentException | NullPointerException failure) { throw new RecipeFailure(STORAGE_UNAVAILABLE, failure); }
     }
 
-    public dev.recipeapp.application.RecipePage listDrafts(String owner, int limit, String cursor) {
-        return new DynamoRecipeListing(client, table).listDrafts(owner, limit, cursor);
+    public dev.recipeapp.application.RecipePage list(String owner, RecipeView view, int limit, String cursor) {
+        return new DynamoRecipeListing(client, table).list(owner, view, limit, cursor);
     }
 
     public static Map<String, AttributeValue> key(String pk, String sk) { return Map.of("PK", s(pk), "SK", s(sk)); }
@@ -97,11 +121,13 @@ public final class DynamoRecipeRepository implements RecipeRepository {
     }
 
     private static Recipe decode(Map<String, AttributeValue> item) {
+        if (!"RECIPE".equals(read(item, "entityType")) || !"PRIVATE".equals(read(item, "visibility")))
+            throw new IllegalArgumentException("Unsupported stored recipe state");
         var source = item.get("provenance").m();
         return new Recipe(read(item,"recipeId"), read(item,"ownerId"), read(item,"rawText"), read(item,"title"),
             item.get("ingredients").l().stream().map(value -> { var i = value.m(); return new Recipe.Ingredient(read(i,"rawText"), read(i,"name"), i.containsKey("quantity") ? new java.math.BigDecimal(i.get("quantity").n()) : null, read(i,"unit"), read(i,"notes")); }).toList(),
             item.get("steps").l().stream().map(value -> new Recipe.Step(Integer.parseInt(value.m().get("order").n()), read(value.m(),"instruction"))).toList(),
             new Recipe.Provenance(Recipe.SourceType.valueOf(read(source,"type")), read(source,"sourceUrl"), read(source,"sourceName"), read(source,"sourceAuthor")),
-            Instant.parse(read(item,"createdAt")), Instant.parse(read(item,"updatedAt")), Long.parseLong(item.get("version").n()), Long.parseLong(item.get("contentRevision").n()));
+            Instant.parse(read(item,"createdAt")), Instant.parse(read(item,"updatedAt")), Long.parseLong(item.get("version").n()), Long.parseLong(item.get("contentRevision").n()), Recipe.Lifecycle.valueOf(read(item,"lifecycle")));
     }
 }

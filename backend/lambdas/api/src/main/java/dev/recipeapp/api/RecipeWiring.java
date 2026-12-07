@@ -1,5 +1,6 @@
 package dev.recipeapp.api;
 
+import dev.recipeapp.application.RecipeView;
 import dev.recipeapp.application.RecipeService;
 import dev.recipeapp.application.RecipeTextParser;
 import dev.recipeapp.application.RecipeRepository;
@@ -43,8 +44,9 @@ public class RecipeWiring {
                 private RecipeFailure denied() { return new RecipeFailure(RecipeFailure.Code.UNAUTHENTICATED); }
                 public AccountState accountState(String owner) { throw denied(); }
                 public void create(Recipe recipe) { throw denied(); }
+                public void update(Recipe recipe, long expectedVersion, Recipe.Lifecycle state) { throw denied(); }
                 public Optional<Recipe> find(String id) { throw denied(); }
-                public dev.recipeapp.application.RecipePage listDrafts(String owner, int limit, String cursor) { throw denied(); }
+                public dev.recipeapp.application.RecipePage list(String owner, RecipeView view, int limit, String cursor) { throw denied(); }
             };
             return new RecipeService(unavailable, text -> { throw new RecipeFailure(RecipeFailure.Code.UNAUTHENTICATED); },
                 Clock.systemUTC(), () -> UUID.randomUUID().toString());

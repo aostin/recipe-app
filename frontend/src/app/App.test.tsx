@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { createRecipe, getRecipe, RecipeApiError, type RecipeDetail } from '../shared/api/recipes';
@@ -19,7 +19,8 @@ function renderApp(path = '/recipes/new', withNavigation = false) {
     const navigate = useNavigate();
     return <button onClick={() => navigate('/recipes/second')}>Test second route</button>;
   }
-  const view = render(<MemoryRouter initialEntries={[path]}><App />{withNavigation && <Navigation />}</MemoryRouter>);
+  const router = createMemoryRouter([{ path: '*', element: <><App />{withNavigation && <Navigation />}</> }], { initialEntries: [path] });
+  const view = render(<RouterProvider router={router} />);
   return { user, ...view };
 }
 const chooseActor = async (user: ReturnType<typeof userEvent.setup>, actor = 'dev-user-a') => user.selectOptions(screen.getByLabelText('Usuario de prueba'), actor);
@@ -33,16 +34,17 @@ describe('private draft screens', () => {
     expect(screen.getByRole('button', { name: 'Crear borrador' })).toBeDisabled();
     expect(get).not.toHaveBeenCalled();
   });
-  it('creates a draft and navigates to its read-only detail', async () => {
+  it('creates a draft and opens its editor for review', async () => {
     const { user } = renderApp();
     await chooseActor(user);
     await user.type(recipeText(), 'Lentejas de casa\n300 g de lentejas');
     await user.click(screen.getByRole('button', { name: 'Crear borrador' }));
-    expect(await screen.findByRole('heading', { name: 'Lentejas de casa', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Editar receta', level: 1 })).toBeVisible();
+    expect(await screen.findByLabelText('Título de la receta')).toHaveValue('Lentejas de casa');
     expect(create).toHaveBeenCalledWith('dev-user-a', { text: 'Lentejas de casa\n300 g de lentejas', source: { type: 'ORIGINAL' } }, expect.any(AbortSignal));
     expect(get).toHaveBeenCalledWith('dev-user-a', 'recipe-1', expect.any(AbortSignal));
     expect(screen.getByText('Privada')).toBeVisible();
-    expect(screen.getByText('Aún no hay ingredientes')).toBeVisible();
+    expect(screen.getByRole('button', {name: 'Añadir ingrediente'})).toBeVisible();
   });
   it('supports direct detail navigation after selecting an actor', async () => {
     const { user } = renderApp('/recipes/recipe-1');
@@ -99,7 +101,7 @@ describe('private draft screens', () => {
     get.mockRejectedValue(new RecipeApiError('problem', { code, traceId: 'trace-test' }));
     const { user } = renderApp('/recipes/recipe-1');
     await chooseActor(user);
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo abrir el borrador');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo abrir la receta');
     expect(screen.queryByRole('heading', { name: 'Lentejas de casa' })).not.toBeInTheDocument();
     await user.click(screen.getByText('Referencia para diagnóstico'));
     expect(screen.getByText('trace-test')).toBeVisible();
@@ -148,6 +150,19 @@ describe('private draft screens', () => {
     await act(async () => pending.resolve(recipeFixture));
     expect(screen.queryByRole('heading', { name: 'Lentejas de casa' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Segunda receta' })).toBeVisible();
+  });
+  it('shows structured quantities and units with a free-text fallback when ingredient name is absent', async () => {
+    get.mockResolvedValue({...recipeFixture, ingredients: [
+      {rawText: 'Agua', quantity: 500, unit: 'ml'},
+      {rawText: '300 g de lentejas', name: 'Lentejas', quantity: 300, unit: 'g'},
+      {rawText: '1 kg harina', quantity: 1, unit: 'kg'},
+    ]});
+    const {user} = renderApp('/recipes/recipe-1');
+    await chooseActor(user);
+    expect(await screen.findByText('500 ml Agua', {exact: true})).toBeVisible();
+    expect(screen.getByText('300 g Lentejas', {exact: true})).toBeVisible();
+    expect(screen.getByText('1 kg harina', {exact: true})).toBeVisible();
+    expect(screen.queryByText('1 kg 1 kg harina')).not.toBeInTheDocument();
   });
   it('renders empty titles and untrusted provenance as inert text', async () => {
     get.mockResolvedValue({ ...recipeFixture, title: '', provenance: { type: 'EXTERNAL', sourceName: '<img src=x onerror=alert(1)>', sourceUrl: 'https://example.com/' } });

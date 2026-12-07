@@ -22,23 +22,25 @@ final class DynamoRecipeListing {
 
     DynamoRecipeListing(DynamoDbClient client, String table) { this.client = client; this.table = table; }
 
-    RecipePage listDrafts(String owner, int limit, String cursor) {
-        var startKey = RecipeListCursor.decode(cursor, table, owner);
+
+    RecipePage list(String owner, RecipeView view, int limit, String cursor) {
+        var startKey = RecipeListCursor.decode(cursor, table, owner, view);
+        String state = view.lifecycle().name();
         try {
             var query = QueryRequest.builder().tableName(table).indexName(DynamoRecipeSchema.OWNED_RECIPE_INDEX)
                 .keyConditionExpression("#owner = :owner AND #state = :draft AND #visibility = :private")
                 .expressionAttributeNames(Map.of("#owner", "ownerId", "#state", "lifecycle", "#visibility", "visibility"))
-                .expressionAttributeValues(Map.of(":owner", s(owner), ":draft", s("DRAFT"), ":private", s("PRIVATE")))
+                .expressionAttributeValues(Map.of(":owner", s(owner), ":draft", s(state), ":private", s("PRIVATE")))
                 .scanIndexForward(false).consistentRead(false).limit(limit);
             if (!startKey.isEmpty()) query.exclusiveStartKey(startKey);
             var result = client.query(query.build());
-            String nextCursor = RecipeListCursor.encode(result.lastEvaluatedKey(), table, owner);
+            String nextCursor = RecipeListCursor.encode(result.lastEvaluatedKey(), table, owner, view);
             var summaries = new ArrayList<RecipeSummary>();
             for (var candidate : result.items()) {
                 if (!text(candidate, "ownerId").equals(owner)) continue;
                 String id = text(candidate, "recipeId");
                 if (!text(candidate, "PK").equals("RECIPE#" + id) || !text(candidate, "SK").equals("META")
-                        || !text(candidate, "lifecycle").equals("DRAFT") || !text(candidate, "visibility").equals("PRIVATE"))
+                        || !text(candidate, "lifecycle").equals(state) || !text(candidate, "visibility").equals("PRIVATE"))
                     throw new IllegalArgumentException("Malformed index candidate");
                 String indexedTime = text(candidate, "updatedAt");
                 sortableInstant(indexedTime);
@@ -46,7 +48,7 @@ final class DynamoRecipeListing {
                     .consistentRead(true).projectionExpression(SUMMARY_PROJECTION).expressionAttributeNames(SUMMARY_NAMES).build()).item();
                 if (canonical.isEmpty() || !text(canonical, "ownerId").equals(owner)
                         || !text(canonical, "entityType").equals("RECIPE") || !text(canonical, "recipeId").equals(id)
-                        || !text(canonical, "lifecycle").equals("DRAFT") || !text(canonical, "visibility").equals("PRIVATE")
+                        || !text(canonical, "lifecycle").equals(state) || !text(canonical, "visibility").equals("PRIVATE")
                         || !text(canonical, "updatedAt").equals(indexedTime)) continue;
                 var sourceAttribute = canonical.get("provenance");
                 if (sourceAttribute == null || !sourceAttribute.hasM()) throw new IllegalArgumentException("Missing provenance");
@@ -57,7 +59,7 @@ final class DynamoRecipeListing {
                 var sourceName = source.get("sourceName");
                 if (sourceName != null && sourceName.s() == null) throw new IllegalArgumentException("Invalid source name");
                 summaries.add(new RecipeSummary(id, title.s(), Recipe.SourceType.valueOf(text(source, "type")),
-                    sourceName == null ? null : sourceName.s(), Instant.parse(text(canonical, "createdAt")), sortableInstant(indexedTime)));
+                    sourceName == null ? null : sourceName.s(), Instant.parse(text(canonical, "createdAt")), sortableInstant(indexedTime), Recipe.Lifecycle.valueOf(state)));
             }
             return new RecipePage(summaries, nextCursor);
         } catch (SdkException | IllegalArgumentException | DateTimeException invalid) {

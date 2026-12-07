@@ -38,7 +38,7 @@ export function NewRecipePage() {
     controller.current = request;
     try {
       const recipe = await createRecipe(session.actor, toRequest(form), request.signal);
-      if (isCurrent(session) && !request.signal.aborted) navigate(`/recipes/${encodeURIComponent(recipe.recipeId)}`);
+      if (isCurrent(session) && !request.signal.aborted) navigate(`/recipes/${encodeURIComponent(recipe.recipeId)}/edit`);
     } catch (failure) {
       if (isCurrent(session) && !request.signal.aborted) setError(failure);
     } finally {
@@ -76,7 +76,7 @@ export function NewRecipePage() {
         </form>
       </Panel>
       <aside className="side-column" aria-label="Ayuda y acceso a borradores">
-        <Panel className="note-panel"><span className="note-illustration"><Icon name="leaf" /></span><span className="eyebrow">SIN PRISA, A TU MANERA</span><h2>Una receta no tiene<br />que estar perfecta.</h2><p>Empieza por conservarla como borrador privado. Podrás volver a consultarla con su enlace.</p><div className="note-rule" /><p className="small-note"><strong>Sobre esta versión local</strong><br />El parser simulado toma la primera línea como título. Los ingredientes y pasos quedan vacíos. La edición y confirmación llegarán en otra entrega.</p></Panel>
+        <Panel className="note-panel"><span className="note-illustration"><Icon name="leaf" /></span><span className="eyebrow">SIN PRISA, A TU MANERA</span><h2>Una receta no tiene<br />que estar perfecta.</h2><p>Empieza por conservarla como borrador privado. Podrás volver a consultarla con su enlace.</p><div className="note-rule" /><p className="small-note"><strong>Sobre esta versión local</strong><br />El parser simulado toma la primera línea como título. Los ingredientes y pasos quedan vacíos. A continuación podrás revisarlos, completarlos y confirmar la receta.</p></Panel>
         <Panel className="lookup-panel"><h2>¿Ya tienes un borrador?</h2><RecipeLookup /></Panel>
       </aside>
     </div>

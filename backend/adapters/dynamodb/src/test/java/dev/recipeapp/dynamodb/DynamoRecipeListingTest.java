@@ -1,5 +1,6 @@
 package dev.recipeapp.dynamodb;
 
+import dev.recipeapp.application.RecipeView;
 import dev.recipeapp.application.RecipeFailure;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ class DynamoRecipeListingTest {
             var get = (GetItemRequest) request; reads.add(get);
             return GetItemResponse.builder().item(canonical("owner", "id", TIME, "")).build();
         });
-        var page = new DynamoRecipeRepository(client, "table").listDrafts("owner", 20, null);
+        var page = new DynamoRecipeRepository(client, "table").list("owner", RecipeView.DRAFT, 20, null);
         assertEquals(1, page.items().size()); assertEquals("", page.items().getFirst().title());
         assertEquals(1, queries.size()); assertEquals(20, queries.getFirst().limit());
         assertFalse(queries.getFirst().scanIndexForward()); assertEquals("GSI1", queries.getFirst().indexName());
@@ -58,9 +59,9 @@ class DynamoRecipeListingTest {
             }
             return GetItemResponse.builder().item(item).build();
         });
-        var page = new DynamoRecipeRepository(client, "table").listDrafts("owner", 20, null);
+        var page = new DynamoRecipeRepository(client, "table").list("owner", RecipeView.DRAFT, 20, null);
         assertTrue(page.items().isEmpty()); assertNotNull(page.nextCursor()); assertEquals(1, queries.get());
-        assertEquals(candidates.getLast(), RecipeListCursor.decode(page.nextCursor(), "table", "owner"));
+        assertEquals(candidates.getLast(), RecipeListCursor.decode(page.nextCursor(), "table", "owner", RecipeView.DRAFT));
     }
 
     @Test void foreignIndexCandidatesAreIgnoredBeforeCanonicalReads() {
@@ -68,15 +69,15 @@ class DynamoRecipeListingTest {
             assertInstanceOf(QueryRequest.class, request);
             return QueryResponse.builder().items(position("stranger", "id", TIME)).build();
         });
-        assertTrue(new DynamoRecipeRepository(client, "table").listDrafts("owner", 20, null).items().isEmpty());
+        assertTrue(new DynamoRecipeRepository(client, "table").list("owner", RecipeView.DRAFT, 20, null).items().isEmpty());
     }
 
     @Test void rejectsBadCursorWithoutAnySdkCallAndSanitizesStorageFailures() {
         var untouched = client(request -> { throw new AssertionError("Invalid cursor reached storage"); });
         assertEquals(RecipeFailure.Code.VALIDATION_ERROR,
-            assertThrows(RecipeFailure.class, () -> new DynamoRecipeRepository(untouched, "table").listDrafts("owner", 20, "bad.token")).code());
+            assertThrows(RecipeFailure.class, () -> new DynamoRecipeRepository(untouched, "table").list("owner", RecipeView.DRAFT, 20, "bad.token")).code());
         var failed = client(request -> { throw DynamoDbException.builder().message("private SDK diagnostic").build(); });
-        var error = assertThrows(RecipeFailure.class, () -> new DynamoRecipeRepository(failed, "table").listDrafts("owner", 20, null));
+        var error = assertThrows(RecipeFailure.class, () -> new DynamoRecipeRepository(failed, "table").list("owner", RecipeView.DRAFT, 20, null));
         assertEquals(RecipeFailure.Code.STORAGE_UNAVAILABLE, error.code());
         assertFalse(error.getMessage().contains("private"));
     }

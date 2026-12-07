@@ -12,7 +12,7 @@ export function RecipeCard({ recipe }: { recipe: RecipeCardData }) {
   return (
     <Link className="recipe-card" to={`/recipes/${encodeURIComponent(recipe.recipeId)}`}>
       <div className="badges recipe-card__badges">
-        <Badge>Borrador</Badge><Badge muted><Icon name="lock" /> Privada</Badge>
+        <Badge>{recipe.lifecycle === 'SAVED' ? 'Guardada' : 'Borrador'}</Badge><Badge muted><Icon name="lock" /> Privada</Badge>
       </div>
       <h3 className="recipe-card__title">{title}</h3>
       <p className="recipe-card__origin">
