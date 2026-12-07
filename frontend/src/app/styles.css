@@ -1018,3 +1018,20 @@ form>.feedback {
   .site-header__inner { flex-wrap:wrap; }
   .site-header__inner nav { width:100%; justify-content:space-between; gap:12px; border-top:1px solid var(--border); padding-top:8px; }
 }
+
+/* The editor reuses the shared form primitives at every viewport. */
+.recipe-editor { display: grid; gap: 1.5rem; max-width: 62rem; margin-inline: auto; }
+.editor-fields { display: grid; gap: 1.5rem; min-width: 0; }
+.editor-fields > .panel { min-width: 0; }
+.editor-row { border: 1px solid var(--border, #dedbd1); border-radius: .75rem; padding: 1.25rem; margin: 1.5rem 0; display: grid; gap: 1rem; min-width: 0; }
+.editor-row legend { font-weight: 600; padding-inline: .5rem; }
+.editor-row-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.editor-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.5rem 0; }
+.recipe-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.recipe-tabs a { padding: .6rem 1rem; border-radius: 2rem; text-decoration: none; color: inherit; border: 1px solid var(--border, #dedbd1); }
+.recipe-tabs a[aria-current="page"] { background: #e7eddc; color: #30402c; font-weight: 700; }
+@media (max-width: 600px) {
+  .editor-row { padding: 1rem .75rem; }
+  .editor-footer > .editor-row-actions { width: 100%; }
+  .editor-footer .button { flex: 1 1 100%; }
+}

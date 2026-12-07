@@ -39,7 +39,7 @@ class RecipeListResourceTest {
     }
 
     @Test void rejectsInvalidViewsLimitsCursorsUnknownAndRepeatedQueryParameters() {
-        for (String query : List.of("view=PRIVATE", "view=PUBLIC", "view=", "limit=0", "limit=51", "limit=-1", "limit=1.5",
+        for (String query : List.of("view=PUBLIC", "view=", "limit=0", "limit=51", "limit=-1", "limit=1.5",
                 "limit=", "limit=9999999999999999999", "cursor=", "cursor=bad.token", "cursor=" + "a".repeat(2049),
                 "ownerId=dev-user-b", "view=DRAFT&view=DRAFT", "limit=1&limit=2"))
             given().header("X-Dev-User", "dev-user-a").get("/api/v1/me/recipes?" + query).then()

@@ -98,7 +98,8 @@ class RecipeServiceTest {
         Map<String, Recipe> data = new HashMap<>();
         public AccountState accountState(String owner) { return state; }
         public void create(Recipe recipe) { RecipeService.requireActive(state); data.put(recipe.recipeId(), recipe); }
+        public void update(Recipe recipe, long expectedVersion, Recipe.Lifecycle state) { throw new UnsupportedOperationException(); }
         public Optional<Recipe> find(String id) { return Optional.ofNullable(data.get(id)); }
-        public RecipePage listDrafts(String owner, int limit, String cursor) { return new RecipePage(List.of(), null); }
+        public RecipePage list(String owner, RecipeView view, int limit, String cursor) { return new RecipePage(List.of(), null); }
     }
 }

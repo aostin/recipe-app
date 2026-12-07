@@ -9,6 +9,8 @@ public interface RecipeRepository {
     /** Must atomically check ACTIVE, create recipe and create its ownership marker. */
     void create(Recipe recipe);
     Optional<Recipe> find(String recipeId);
+    /** Atomically require an ACTIVE account and the previous owned aggregate version/state. */
+    void update(Recipe recipe, long expectedVersion, Recipe.Lifecycle expectedState);
     /** Bounded candidate page, reconciled against current owner/state before returning summaries. */
-    RecipePage listDrafts(String ownerId, int limit, String cursor);
+    RecipePage list(String ownerId, RecipeView view, int limit, String cursor);
 }

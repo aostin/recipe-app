@@ -8,6 +8,7 @@ remain read-only unless a review-note artifact is explicitly assigned.
 | Task | Checkpoint | Delivery evidence |
 | --- | --- | --- |
 | Agent vault context | [Coordinator](agent-vault-context/coordinator.md) | [Feature record](../features/agent-vault-context.md) |
+| Recipe editing and confirmation | [Coordinator](recipe-edit-confirm/coordinator.md) | [Feature record](../features/recipe-edit-confirm.md) |
 
 The checkpoint carries its own current status. At completion, link the feature
 record and leave no stale next-action list. Keep accepted decisions in ADRs and
