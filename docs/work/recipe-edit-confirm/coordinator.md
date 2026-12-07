@@ -2,7 +2,8 @@
 
 ## Goal, scope and ownership
 
-- Status: implemented and validated locally; Git handoff pending.
+- Status: completed; implementation, validation, independent reviews and Git handoff
+  are ready for the user's manual testing.
   No AWS actions or dependencies.
 - Authorization: user on 2026-12-07 explicitly requested proceeding with feature 1,
   delegated decisions and asked for no further questions.
@@ -14,6 +15,9 @@
 
 - Directory: `/home/agustin/projects/recipe-app`; branch `codex/recipe-edit-confirm`.
 - Base HEAD: `2bd1d45` (Obsidian/context workflow, already pushed on main).
+- Reviewed implementation committed as `72feace`; final closure metadata is added
+  separately on the same task branch. [Draft PR #1](https://github.com/aostin/recipe-app/pull/1)
+  targets main; it has not been merged.
 - Initially clean; implementation and the linked feature/work notes are now in progress.
   A shared checkout changed to main (same base); coordinator restored the task branch
   without resetting files or changing main. Verify the branch before committing.
@@ -49,7 +53,11 @@
   pre-existing database process/data are preserved.
 - Final documentation/evidence review passed; the reviewer confirmed validation
   ports 8080/5173 closed and pre-existing DynamoDB on 8000 preserved.
-- Next: commit the task branch and create the real PR; never merge without
-  authorization. Report any user-testing servers separately.
+- Closure: [feature behavior, reviews and validation](../../features/recipe-edit-confirm.md)
+  are canonical. Manual acceptance is the user's next step; no implementation
+  action remains and no merge/deployment was performed.
+- After stopping validation servers, user-testing runtimes were started separately:
+  API exec session 9748 on 8080; frontend session 28243 on 5173. They are intentionally
+  retained for manual testing. Preserve the pre-existing DynamoDB on 8000.
 - Own standalone Unicode-probe source was created/removed through with-temp.
   No standalone logs/screenshots or scratch files; useful build outputs/caches remain.

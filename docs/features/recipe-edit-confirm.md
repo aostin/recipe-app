@@ -52,6 +52,8 @@ Ownership: backend specialist owns backend and OpenAPI; frontend specialist owns
 frontend; coordinator owns shared docs and integration. Backend/frontend work can
 proceed independently against this contract. Architect and reviewer remain read-only.
 Branch: `codex/recipe-edit-confirm`, based on `2bd1d45`.
+Implementation commit: `72feace`. Delivery: [draft PR #1](https://github.com/aostin/recipe-app/pull/1)
+to main, awaiting the user's manual acceptance; no merge or deployment performed.
 
 ## Validation
 
@@ -144,8 +146,10 @@ were removed. Both browser-owned Vite servers and the validation API were stoppe
 No reviewer/worker scratch files or live validation processes remain. Maven/Node
 outputs, installed artifacts and reusable caches are retained. The pre-existing
 database process, user recipes, profiles, daily note and `export` were preserved.
-Useful manual-testing servers, if started afterward, are reported separately at
-handoff rather than counted as uncleaned validation processes.
+After validation cleanup, the coordinator separately started the API on 8080 and
+frontend on 5173 for the user's requested manual testing. These are intentionally
+retained development runtimes, not test-owned temporary processes. They use the
+preserved local database and the documented fake identity/parser.
 
 ## Usage and limitations
 
