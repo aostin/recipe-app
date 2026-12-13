@@ -28,6 +28,8 @@ provenance edits and lifecycle-only confirmation do not invalidate future adapta
 An ETag transports the version; the database condition enforces optimistic locking.
 Full-form replacement avoids partial list-merge semantics but requires rejecting
 stale forms rather than automatically retrying them against the current version.
+The [two-tab HTTP example](../adr/0004-recipe-edit-confirm.md#etag-and-if-match-step-by-step)
+shows the ETag/If-Match exchange and its corresponding conditional database write.
 
 **Practice question.** “What happens if account deletion starts while the model is
 parsing the recipe?” Walk through the initial check, race window, final condition

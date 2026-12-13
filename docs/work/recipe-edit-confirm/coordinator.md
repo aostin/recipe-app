@@ -1,5 +1,9 @@
 # Recipe editing and confirmation / coordinator
 
+Historical delivery checkpoint from 2026-12-07. The
+[PR feedback checkpoint](pr-review.md) records the current follow-up. Runtime session
+entries below describe the original handoff; check live state before reusing them.
+
 ## Goal, scope and ownership
 
 - Status: completed; implementation, validation, independent reviews and Git handoff
@@ -18,7 +22,7 @@
 - Reviewed implementation committed as `72feace`; final closure metadata is added
   separately on the same task branch. [Draft PR #1](https://github.com/aostin/recipe-app/pull/1)
   targets main; it has not been merged.
-- Initially clean; implementation and the linked feature/work notes are now in progress.
+- The initial checkout was clean; implementation was completed and committed.
   A shared checkout changed to main (same base); coordinator restored the task branch
   without resetting files or changing main. Verify the branch before committing.
 - Recheck actual diff and assigned sources before resuming; earlier listing tests
@@ -40,7 +44,7 @@
   and typecheck/build. The reviewer independently reran the new case successfully.
 - Architect source review passed after two material corrections (byte accounting
   and ambiguous-error retry prevention). Reviewer source review passed after the
-  ingredient-display fix and cursor advisory; final docs/evidence read pending.
+  ingredient-display fix and cursor advisory; final documentation review also passed.
 - Local DynamoDB check passed outside sandbox; only `recipe-app-local` exists.
   Preserve the pre-existing process and data. Initial sandbox network check failed.
 - Final frontend snapshot passed 86 tests and typecheck/build after a second P2

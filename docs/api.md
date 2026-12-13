@@ -34,6 +34,8 @@ Drafts permit incomplete content. See [domain rules](domain.md) for invariants a
 OpenAPI for individual limits, numeric bounds and the aggregate UTF-8 budget.
 
 Use the actual ETag response header as If-Match, for example `If-Match: "2"`.
+For a two-tab example and a walkthrough of the HTTP adapter, see
+[ETag and If-Match step by step](adr/0004-recipe-edit-confirm.md#etag-and-if-match-step-by-step).
 Missing, repeated or malformed headers, weak tags, wildcard and tag lists are 400.
 A stale tag is 409 VERSION_CONFLICT, following the product's error convention.
 Foreign/missing recipes are 404 without exposing their version. Successful mutations

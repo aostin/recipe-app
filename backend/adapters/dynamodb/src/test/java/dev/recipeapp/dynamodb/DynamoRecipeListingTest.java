@@ -72,6 +72,33 @@ class DynamoRecipeListingTest {
         assertTrue(new DynamoRecipeRepository(client, "table").list("owner", RecipeView.DRAFT, 20, null).items().isEmpty());
     }
 
+    @Test void malformedOwnedCandidatesFailBeforeAnyCanonicalRead() {
+        for (String field : List.of("PK", "SK", "lifecycle", "visibility", "updatedAt")) {
+            var candidate = new HashMap<>(position("owner", "id", TIME));
+            candidate.put(field, s("malformed"));
+            var client = client(request -> {
+                assertInstanceOf(QueryRequest.class, request, "Malformed candidates must not reach canonical reads");
+                return QueryResponse.builder().items(candidate).build();
+            });
+            var error = assertThrows(RecipeFailure.class,
+                () -> new DynamoRecipeRepository(client, "table").list("owner", RecipeView.DRAFT, 20, null));
+            assertEquals(RecipeFailure.Code.STORAGE_UNAVAILABLE, error.code(), field);
+        }
+    }
+
+    @Test void malformedCurrentSummariesAreRejectedRatherThanReturnedPartially() {
+        for (String field : List.of("provenance", "title", "createdAt")) {
+            var current = new HashMap<>(canonical("owner", "id", TIME, "title"));
+            current.remove(field);
+            var client = client(request -> request instanceof QueryRequest
+                ? QueryResponse.builder().items(position("owner", "id", TIME)).build()
+                : GetItemResponse.builder().item(current).build());
+            var error = assertThrows(RecipeFailure.class,
+                () -> new DynamoRecipeRepository(client, "table").list("owner", RecipeView.DRAFT, 20, null));
+            assertEquals(RecipeFailure.Code.STORAGE_UNAVAILABLE, error.code(), field);
+        }
+    }
+
     @Test void rejectsBadCursorWithoutAnySdkCallAndSanitizesStorageFailures() {
         var untouched = client(request -> { throw new AssertionError("Invalid cursor reached storage"); });
         assertEquals(RecipeFailure.Code.VALIDATION_ERROR,

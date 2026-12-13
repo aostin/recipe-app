@@ -230,6 +230,66 @@ Source entry points: [domain](../../backend/domain/src/main/java/dev/recipeapp/d
 [reusable editor](../../frontend/src/features/recipes/RecipeEditor.tsx) and
 [navigation guard](../../frontend/src/app/useUnsavedChanges.ts).
 
+## PR feedback follow-up — 2026-12-13
+
+Status: implemented and verified locally; independent architecture, correctness,
+documentation and cleanup reviews passed.
+The user requested addressing five comments in their pending PR review. The pending
+review was read without publishing/submitting it. Corrections stay on PR #1's branch.
+
+| Feedback | Correction |
+| --- | --- |
+| Listing loop and conditional complexity | `DynamoRecipeListing.list` now orchestrates named query, candidate validation, current-record reconciliation and summary-mapping helpers. |
+| Unexplained repository-test numbers | Local page size, remaining count and fixture total describe pagination scenarios; expected IDs come from independent fixture order. Concurrent editor count comes from its fixture, and draft setup uses the domain factory. |
+| Service validation and numbers | Separate view, page-size and cursor validators; application-owned MIN_LIST_PAGE_SIZE names the lower bound alongside existing default/max/cursor limits. |
+| Explain new HTTP adapter code | [Reading the HTTP adapter](../adr/0004-recipe-edit-confirm.md#reading-the-http-adapter) walks through routes, header/body mapping, the application call and response builders. `expectedVersion` isolates strict If-Match parsing. |
+| Explain ETag | [ETag and If-Match step by step](../adr/0004-recipe-edit-confirm.md#etag-and-if-match-step-by-step) gives a two-tab example and separates concurrency, caching, ownership and revision responsibilities. |
+
+A short explicit loop keeps sequential database reads visible and bounded. A stream
+would change notation without clarifying these I/O responsibilities. Expected stale,
+foreign or deleted candidates return an empty Optional; malformed owned storage
+still fails safely. Continuation always follows the query position, including after
+an empty filtered page. No scan, parallel fetch or refill loop was introduced.
+
+Policy numbers have named owners; scenario numbers use local names. Arithmetic
+identities, first-step positions and exactly-one-winner assertions retain their
+literal values because their meaning is direct. A generic numeric constants class
+would obscure those relationships and make tests depend on implementation defaults.
+
+This is a maintainability/documentation correction within the approved design:
+contract 0.4.0, policy values, domain rules, transaction semantics and deployment
+units are unchanged. A separate design approval pass is unnecessary; independent
+architecture and correctness implementation reviews still inspect actual sources.
+New regressions cover malformed owned candidates before canonical access, malformed
+current summaries and exact page/cursor/view input boundaries.
+
+Validation: coordinator ran `RECIPE_DYNAMODB_TESTS=true ./mvnw -B -ntp verify` from
+backend: **60 tests passed, zero failures/errors/skips**, comprising application20,
+adapter19, API20 and cleanup-placeholder1. Both JVM Lambda ZIPs were rebuilt. The
+tests use uniquely named local tables and fake credentials. No frontend or HTTP
+contract changed, so the original frontend/browser evidence above is historical
+and was not redundantly rerun. Local links and whitespace are checked separately.
+
+Architecture follow-up: **PASS**, actual listing/service/resource changes, repository/
+cursor/read-model/wiring callers, tests, unchanged OpenAPI and affected technical
+docs inspected. No material finding; error ordering, canonical checks, bounded
+reads and policy ownership remain equivalent. Architect independently ran whitespace
+checks and inspected the 60-test reports, without claiming a second suite execution.
+Correctness review: **PASS**, actual changed sources, affected callers/tests,
+unchanged contract and final documentation inspected; no unresolved finding.
+The reviewer independently checked whitespace, closed local ports, absent browser
+results and expected Git inventory, and inspected the 60-test reports. It did not
+claim an independent full-suite rerun. Affected Markdown links/fragments passed
+coordinator checks. No functional or dependency change is left pending.
+
+Cleanup: Podman was initially off and its existing `local_dynamodb_1` container was
+stopped. The coordinator started that existing machine/container to validate, then
+confirmed all test tables were gone and stopped only that same container and machine.
+No pre-existing container, volume or user data was deleted. Test application processes
+ended; no frontend server or browser artifacts were created. API access scratch used
+`with-temp`; useful Maven outputs/caches are retained. The pending user review was
+neither submitted nor modified, and no public comment reply or merge was performed.
+
 ## Relevant learning
 
 The existing [transactional invariants lesson](../learning/transactional-invariants.md)

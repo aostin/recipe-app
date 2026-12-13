@@ -86,21 +86,26 @@ public class RecipeResource {
         return mutate(actor, id, headers, input, true);
     }
 
+    /** Map HTTP input to one application command; the repository enforces the version at write time. */
     private Response mutate(String actor, String id, HttpHeaders headers, JsonNode input, boolean confirm) {
         String owner = DevIdentity.require(actor);
-        var matches = headers.getRequestHeader("If-Match");
-        long version;
-        try {
-            if (matches == null || matches.size() != 1 || !matches.getFirst().matches("\"[1-9][0-9]*\""))
-                throw new IllegalArgumentException();
-            String value = matches.getFirst();
-            version = Long.parseLong(value.substring(1, value.length() - 1));
-        } catch (IllegalArgumentException invalid) { throw new RecipeFailure(VALIDATION_ERROR); }
+        long version = expectedVersion(headers);
         Recipe.Content content;
         try { content = editable(input); }
         catch (IllegalArgumentException | NullPointerException invalid) { throw new RecipeFailure(VALIDATION_ERROR); }
         var recipe = service.update(owner, id, version, content, confirm);
         return Response.ok(detail(recipe)).tag(Long.toString(recipe.version())).header("Cache-Control", "no-store").build();
+    }
+
+    /** Accept exactly the strong version tag returned by this API, such as If-Match: "2". */
+    private static long expectedVersion(HttpHeaders headers) {
+        var matches = headers.getRequestHeader("If-Match");
+        try {
+            if (matches == null || matches.size() != 1 || !matches.getFirst().matches("\"[1-9][0-9]*\""))
+                throw new IllegalArgumentException();
+            String value = matches.getFirst();
+            return Long.parseLong(value.substring(1, value.length() - 1));
+        } catch (IllegalArgumentException invalid) { throw new RecipeFailure(VALIDATION_ERROR); }
     }
 
     private static Recipe.Content editable(JsonNode input) {

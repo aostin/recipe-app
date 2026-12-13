@@ -17,11 +17,25 @@ class RecipeListingServiceTest {
     @Test void defaultsToTwentyCandidatesAndUsesTheServerActor() {
         assertEquals(repository.page, service.listRecipes("owner", null, null, null));
         assertEquals("owner", repository.actor);
+        assertEquals(RecipeView.DRAFT, repository.view);
         assertEquals(20, repository.limit);
         assertNull(repository.cursor);
         service.listRecipes("owner", "DRAFT", 50, "opaque_position");
         assertEquals(50, repository.limit);
         assertEquals("opaque_position", repository.cursor);
+    }
+
+    @Test void acceptsBothViewsAndExactContractPageAndCursorBoundaries() {
+        int maximumCursorLength = 2048;
+        String cursor = "x".repeat(maximumCursorLength);
+        for (var view : RecipeView.values()) {
+            for (int pageSize : new int[]{1, 50}) {
+                service.listRecipes("owner", view.name(), pageSize, cursor);
+                assertEquals(view, repository.view);
+                assertEquals(pageSize, repository.limit);
+                assertEquals(cursor, repository.cursor);
+            }
+        }
     }
 
     @Test void rejectsUnsupportedViewsLimitsAndOversizedCursorsBeforeStorageAccess() {
@@ -62,13 +76,14 @@ class RecipeListingServiceTest {
         AccountState state = AccountState.ACTIVE;
         int profileReads, listCalls, limit;
         String actor, cursor;
+        RecipeView view;
         final RecipePage page = new RecipePage(List.of(), null);
         public AccountState accountState(String owner) { profileReads++; return state; }
         public void create(Recipe recipe) { throw new AssertionError("Read-only case"); }
         public void update(Recipe recipe, long expectedVersion, Recipe.Lifecycle state) { throw new UnsupportedOperationException(); }
         public Optional<Recipe> find(String id) { throw new AssertionError("No aggregate hydration"); }
         public RecipePage list(String owner, RecipeView view, int size, String position) {
-            listCalls++; actor = owner; limit = size; cursor = position; return page;
+            listCalls++; actor = owner; this.view = view; limit = size; cursor = position; return page;
         }
     }
 }

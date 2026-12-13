@@ -81,47 +81,59 @@ class DynamoRecipeRepositoryTest {
     }
     @Test void realIndexPaginatesOwnedDraftsInDescendingTimeAndIdOrder() {
         var base = Instant.parse("2026-12-06T12:00:00Z");
-        for (int i = 0; i < 23; i++) repository.create(Recipe.draft("list-" + i, owner, "private text", "Title " + i,
-            List.of(), List.of(), null, base.plusNanos(i)));
-        var first = repository.list(owner, RecipeView.DRAFT, 20, null);
-        assertEquals(20, first.items().size());
-        assertEquals("list-22", first.items().getFirst().recipeId());
-        assertEquals("list-3", first.items().getLast().recipeId());
+        int pageSize = 20;
+        int remainingRecipes = 3;
+        int totalRecipes = pageSize + remainingRecipes;
+        var createdIds = new ArrayList<String>();
+        for (int i = 0; i < totalRecipes; i++) {
+            String id = "list-" + i;
+            repository.create(Recipe.draft(id, owner, "private text", "Title " + i,
+                List.of(), List.of(), null, base.plusNanos(i)));
+            createdIds.add(id);
+        }
+        var newestFirstIds = createdIds.reversed();
+        var first = repository.list(owner, RecipeView.DRAFT, pageSize, null);
+        assertEquals(newestFirstIds.subList(0, pageSize), first.items().stream().map(RecipeSummary::recipeId).toList());
         assertNotNull(first.nextCursor());
-        var second = repository.list(owner, RecipeView.DRAFT, 20, first.nextCursor());
-        assertEquals(List.of("list-2", "list-1", "list-0"), second.items().stream().map(RecipeSummary::recipeId).toList());
+        var second = repository.list(owner, RecipeView.DRAFT, pageSize, first.nextCursor());
+        assertEquals(remainingRecipes, second.items().size());
+        assertEquals(newestFirstIds.subList(pageSize, totalRecipes), second.items().stream().map(RecipeSummary::recipeId).toList());
         assertNull(second.nextCursor());
         assertEquals(RecipeFailure.Code.VALIDATION_ERROR,
-            assertThrows(RecipeFailure.class, () -> repository.list("another-owner", RecipeView.DRAFT, 20, first.nextCursor())).code());
-        assertTrue(repository.list("another-owner", RecipeView.DRAFT, 20, null).items().isEmpty());
+            assertThrows(RecipeFailure.class, () -> repository.list("another-owner", RecipeView.DRAFT, pageSize, first.nextCursor())).code());
+        assertTrue(repository.list("another-owner", RecipeView.DRAFT, pageSize, null).items().isEmpty());
     }
     @Test void realIndexUsesRecipeIdAsTieBreakerAndCorrectlyOrdersZeroFractionInstants() {
         var time = Instant.parse("2026-12-06T12:00:00Z");
+        int pageSize = 2;
         for (String id : List.of("a", "z")) repository.create(Recipe.draft(id, owner, "private text", "", List.of(), List.of(), null, time));
         repository.create(Recipe.draft("later", owner, "private text", "Later", List.of(), List.of(), null, time.plusMillis(1)));
-        var page = repository.list(owner, RecipeView.DRAFT, 2, null);
+        var page = repository.list(owner, RecipeView.DRAFT, pageSize, null);
         assertEquals(List.of("later", "z"), page.items().stream().map(RecipeSummary::recipeId).toList());
-        assertEquals("a", repository.list(owner, RecipeView.DRAFT, 2, page.nextCursor()).items().getFirst().recipeId());
+        assertEquals("a", repository.list(owner, RecipeView.DRAFT, pageSize, page.nextCursor()).items().getFirst().recipeId());
     }
     @Test void simultaneousEditorsHaveExactlyOneWinnerAndLeaveMarkerUnchanged() throws Exception {
         var initial = draft(UUID.randomUUID().toString()); repository.create(initial);
         var marker = item("USER#" + owner, "OWNED_RECIPE#" + initial.recipeId());
         var start = new java.util.concurrent.CountDownLatch(1);
-        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+        var editorTitles = List.of("Editor one", "Editor two");
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(editorTitles.size())) {
             var results = new ArrayList<java.util.concurrent.Future<String>>();
-            for (String title : List.of("Editor one", "Editor two")) results.add(pool.submit(() -> {
+            for (String title : editorTitles) results.add(pool.submit(() -> {
                 start.await();
                 var changed = initial.edit(new Recipe.Content(title, initial.ingredients(), initial.steps(), initial.provenance()), false, initial.updatedAt().plusSeconds(1));
-                try { repository.update(changed, 1, Recipe.Lifecycle.DRAFT); return "OK"; }
+                try { repository.update(changed, initial.version(), Recipe.Lifecycle.DRAFT); return "OK"; }
                 catch (RecipeFailure failure) { return failure.code().name(); }
             }));
             start.countDown();
-            var outcomes = List.of(results.get(0).get(), results.get(1).get());
+            var outcomes = new ArrayList<String>();
+            for (var result : results) outcomes.add(result.get());
             assertEquals(1, outcomes.stream().filter("OK"::equals).count());
             assertEquals(1, outcomes.stream().filter("VERSION_CONFLICT"::equals).count());
         }
         var stored = repository.find(initial.recipeId()).orElseThrow();
-        assertEquals(2, stored.version()); assertEquals(2, stored.contentRevision());
+        assertEquals(initial.version() + 1, stored.version());
+        assertEquals(initial.contentRevision() + 1, stored.contentRevision());
         assertEquals(initial.rawText(), stored.rawText());
         assertEquals(marker, item("USER#" + owner, "OWNED_RECIPE#" + initial.recipeId()));
     }
@@ -131,28 +143,31 @@ class DynamoRecipeRepositoryTest {
         var changed = initial.edit(initial.content(), true, initial.updatedAt().plusSeconds(1));
         profile("DELETING");
         assertEquals(RecipeFailure.Code.ACCOUNT_DELETING,
-            assertThrows(RecipeFailure.class, () -> repository.update(changed, 1, Recipe.Lifecycle.DRAFT)).code());
+            assertThrows(RecipeFailure.class, () -> repository.update(changed, initial.version(), Recipe.Lifecycle.DRAFT)).code());
         assertEquals(initial, repository.find(initial.recipeId()).orElseThrow());
     }
 
     @Test void confirmationMovesBetweenViewsAndSavedCursorCannotCrossViews() {
-        for (int i = 0; i < 3; i++) {
+        int pageSize = 2;
+        int remainingRecipes = 1;
+        int totalRecipes = pageSize + remainingRecipes;
+        for (int i = 0; i < totalRecipes; i++) {
             var initial = draft(UUID.randomUUID().toString()); repository.create(initial);
-            repository.update(initial.edit(initial.content(), true, initial.updatedAt().plusSeconds(i + 1)), 1, Recipe.Lifecycle.DRAFT);
+            repository.update(initial.edit(initial.content(), true, initial.updatedAt().plusSeconds(i + 1)), initial.version(), Recipe.Lifecycle.DRAFT);
         }
-        assertTrue(repository.list(owner, RecipeView.DRAFT, 20, null).items().isEmpty());
-        var first = repository.list(owner, RecipeView.PRIVATE, 2, null);
-        assertEquals(2, first.items().size()); assertNotNull(first.nextCursor());
+        assertTrue(repository.list(owner, RecipeView.DRAFT, pageSize, null).items().isEmpty());
+        var first = repository.list(owner, RecipeView.PRIVATE, pageSize, null);
+        assertEquals(pageSize, first.items().size()); assertNotNull(first.nextCursor());
         assertTrue(first.items().stream().allMatch(summary -> summary.state() == Recipe.Lifecycle.SAVED));
-        assertEquals(1, repository.list(owner, RecipeView.PRIVATE, 2, first.nextCursor()).items().size());
+        assertEquals(remainingRecipes, repository.list(owner, RecipeView.PRIVATE, pageSize, first.nextCursor()).items().size());
         assertEquals(RecipeFailure.Code.VALIDATION_ERROR,
-            assertThrows(RecipeFailure.class, () -> repository.list(owner, RecipeView.DRAFT, 2, first.nextCursor())).code());
+            assertThrows(RecipeFailure.class, () -> repository.list(owner, RecipeView.DRAFT, pageSize, first.nextCursor())).code());
     }
 
     private Recipe draft(String id) {
         var now = Instant.parse("2026-10-19T12:00:00Z");
-        return new Recipe(id,owner,"private technical text","Soup",List.of(new Recipe.Ingredient("2 g salt","salt",new BigDecimal("2"),"g",null)),
-            List.of(new Recipe.Step(1,"Mix")),new Recipe.Provenance(Recipe.SourceType.EXTERNAL,"https://example.org/recipe",null,"Author"),now,now,1,1,Recipe.Lifecycle.DRAFT);
+        return Recipe.draft(id,owner,"private technical text","Soup",List.of(new Recipe.Ingredient("2 g salt","salt",new BigDecimal("2"),"g",null)),
+            List.of(new Recipe.Step(1,"Mix")),new Recipe.Provenance(Recipe.SourceType.EXTERNAL,"https://example.org/recipe",null,"Author"),now);
     }
     private void profile(String status) {
         var fields = new HashMap<>(key("USER#" + owner,"PROFILE")); fields.put("status",s(status));
