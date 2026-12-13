@@ -19,6 +19,7 @@ These are ordinary Markdown files; VS Code and Git use the same files.
 - [ADR 0001: local baseline](adr/0001-base-local.md)
 - [ADR 0002: local private drafts](adr/0002-private-draft-local.md)
 - [ADR 0003: private draft listing](adr/0003-private-draft-list.md)
+- [ADR 0004: atomic editing and confirmation](adr/0004-recipe-edit-confirm.md)
 - [AI security proposal](ai-security.md) — proposed controls, not implemented AI.
 
 ## Feature records
@@ -27,6 +28,7 @@ These are ordinary Markdown files; VS Code and Git use the same files.
 - [Create and read private drafts](features/private-recipe-draft.md)
 - [Responsive private-draft UI](features/private-recipe-ui.md)
 - [Mis recetas: private draft list](features/private-recipe-list.md)
+- [Edit and confirm private recipes](features/recipe-edit-confirm.md)
 - [Obsidian vault setup and validation](features/obsidian-vault.md)
 - [Agent vault context protocol and validation](features/agent-vault-context.md)
 - [Feature write-up template](features/template.md)

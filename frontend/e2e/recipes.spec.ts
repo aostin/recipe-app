@@ -16,7 +16,7 @@ test('form labels, validation and layout work at each viewport', async ({ page }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('creation, direct reload and owner isolation against the real local API', async ({ page }, testInfo) => {
+test('create, edit, confirm, saved listing, reload and isolation against the real local API', async ({ page }, testInfo) => {
   test.skip(process.env.RECIPE_E2E_REAL_API !== 'true', 'Start Quarkus/DynamoDB Local and set RECIPE_E2E_REAL_API=true for actual integration.');
   const title = `Prueba UI ${randomUUID()}`;
   let recipeId: string | undefined;
@@ -32,10 +32,53 @@ test('creation, direct reload and owner isolation against the real local API', a
     const recipe = await response.json();
     recipeId = recipe.recipeId;
     expect(recipe.ownerId).toBe('dev-user-a');
+    await expect(page).toHaveURL(`/recipes/${recipeId}/edit`);
+    await expect(page.getByLabel('Título de la receta')).toHaveValue(title);
+    await page.getByRole('button', {name: 'Añadir ingrediente'}).click();
+    await page.getByLabel('Ingrediente 1', {exact: true}).fill('Lentejas');
+    await page.getByLabel('Cantidad · ingrediente 1').fill('300');
+    await page.getByLabel('Unidad · ingrediente 1').fill('g');
+    await page.getByLabel('Autor o autora').fill('Ana');
+    const partial = page.waitForResponse(response => response.request().method() === 'PUT');
+    await page.getByRole('button', {name: 'Guardar borrador'}).click();
+    expect((await partial).status()).toBe(200);
+    await expect(page).toHaveURL(`/recipes/${recipeId}`);
+    await page.getByRole('link', {name: 'Editar receta'}).click();
+    await page.getByRole('button', {name: 'Añadir paso'}).click();
+    await page.getByLabel('Preparación · paso 1').fill('Cocer con verduras.');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (process.env.RECIPE_UI_SCREENSHOTS) await page.screenshot({path: join(process.env.RECIPE_UI_SCREENSHOTS, `${testInfo.project.name}-editor.png`), fullPage: true});
+    // Cancelling actor changes preserves the current private edits.
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.getByLabel('Usuario de prueba').selectOption('dev-user-b');
+    await expect(page.getByLabel('Usuario de prueba')).toHaveValue('dev-user-a');
+    await expect(page.getByLabel('Preparación · paso 1')).toHaveValue('Cocer con verduras.');
+    const confirmed = page.waitForResponse(response => response.url().endsWith('/confirm'));
+    await page.getByRole('button', {name: 'Confirmar receta'}).click();
+    const confirmedResponse = await confirmed;
+    expect(confirmedResponse.status()).toBe(200);
+    expect((await confirmedResponse.json()).lifecycle).toBe('SAVED');
+    await expect(page).toHaveURL(`/recipes/${recipeId}`);
+    await expect(page.getByText('Guardada', {exact: true})).toBeVisible();
+    await page.getByRole('link', {name: 'Editar receta'}).click();
+    await expect(page.getByRole('button', {name: 'Confirmar receta'})).toHaveCount(0);
+    await page.getByLabel('Notas · ingrediente 1').fill('Al gusto');
+    await page.getByRole('button', {name: 'Guardar cambios'}).click();
+    await expect(page).toHaveURL(`/recipes/${recipeId}`);
+    await expect(page.getByText('Al gusto', {exact: true})).toBeVisible();
+    await expect(page.getByText('Ana', {exact: true})).toBeVisible();
+    await page.getByRole('link', {name: /Volver a mis recetas/}).click();
+    await expect(page).toHaveURL('/recipes?view=PRIVATE');
+    const card = page.locator('.recipe-card').filter({hasText: title});
+    await expect(async () => {
+      if (!await card.isVisible()) await page.getByRole('button', {name: 'Actualizar', exact: true}).click();
+      await expect(card).toBeVisible();
+    }).toPass();
+    await card.click();
     await expect(page).toHaveURL(`/recipes/${recipeId}`);
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
     await expect(page.getByText('Privada', { exact: true })).toBeVisible();
-    await expect(page.getByText('Aún no hay ingredientes')).toBeVisible();
+    await expect(page.getByText('300 g Lentejas', {exact: true})).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (process.env.RECIPE_UI_SCREENSHOTS) await page.screenshot({ path: join(process.env.RECIPE_UI_SCREENSHOTS, `${testInfo.project.name}-detail.png`), fullPage: true });
     await page.reload();
@@ -43,7 +86,7 @@ test('creation, direct reload and owner isolation against the real local API', a
     await page.getByLabel('Usuario de prueba').selectOption('dev-user-a');
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
     await page.getByLabel('Usuario de prueba').selectOption('dev-user-b');
-    await expect(page.getByRole('alert')).toContainText('No encontramos este borrador');
+    await expect(page.getByRole('alert')).toContainText('No encontramos esta receta');
     await expect(page.getByRole('heading', { name: title, exact: true })).toHaveCount(0);
     await page.getByLabel('Usuario de prueba').selectOption('');
     await expect(page.getByRole('alert')).toHaveCount(0);

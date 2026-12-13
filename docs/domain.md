@@ -1,45 +1,63 @@
-# Dominio
+# Domain and invariants
 
-Fuente completa: requirements-source-v1.3.txt. Este resumen distingue el alcance
-del primer flujo de las reglas que deberán mantenerse en futuras funcionalidades.
+The [historical requirements](requirements-source-v1.3.txt) describe the broader
+MVP. Current delivery evidence belongs to the linked feature records.
 
-## Primer flujo: creación y consulta privada
+## Owned private recipes
 
-Recipe nace como DRAFT/PRIVATE con propietario único, identificador propio,
-version=1 y contentRevision=1. El borrador admite título, ingredientes y pasos
-incompletos. El texto original es metadata técnica y no sale en el detalle HTTP.
-La procedencia ORIGINAL o EXTERNAL se captura desde la creación; la validación
-más estricta de fuentes y contenido pertenece a la futura publicación.
+A new recipe is DRAFT/PRIVATE, with one server-controlled owner, version 1 and
+contentRevision 1. Original technical rawText is immutable and excluded from HTTP
+detail; Ingredient.rawText is a separate, editable ingredient description.
+Identity and creation time cannot be changed through the editor.
 
-La aplicación orquesta parser y repositorio a través de puertos. La identidad se
-recibe del servidor; el cliente no puede fijar ownerId desde el body. La consulta
-solo devuelve recetas propias y no revela si existe una receta privada ajena.
+[Editing and confirmation](features/recipe-edit-confirm.md) add an explicit
+DRAFT/SAVED lifecycle, independent of visibility. PUT preserves lifecycle; confirm
+accepts corrected content and changes a draft to SAVED atomically. Saved recipes
+remain editable and private. Constructor validation also protects persisted-state
+rehydration: unknown lifecycle is not silently treated as a draft.
 
-Recipe y su marcador de propiedad se crean juntos. La persistencia verifica dentro
-de la transacción que el perfil continúa ACTIVE; una cuenta DELETING/DELETED o
-un perfil ausente no puede crear borradores. Los marcadores son un detalle del
-adapter DynamoDB, no una entidad ni un repositorio del dominio.
+A draft can have an empty title, no ingredients/steps, or incomplete rows. A SAVED
+recipe needs a nonblank title, at least one valid ingredient and step, and validity
+of every included row. An ingredient needs nonblank rawText or a name; every saved
+step needs a nonblank instruction. Orders are consecutive positions starting at 1.
+Optional blank strings normalize to null; quantities normalize decimal trailing
+zeros before equality comparison. ORIGINAL/EXTERNAL provenance is preserved;
+EXTERNAL source URLs remain optional while private and are never downloaded.
 
-El núcleo Java no depende de Quarkus, HTTP, CDI, AWS ni DynamoDB. Los fakes sirven
-para verificar orquestación; no representan capacidades de interpretación IA.
+The domain owns bounded ingredient/step lists and value limits. The application
+owns the aggregate editable UTF-8 input budget; OpenAPI documents the wire bounds.
+Neither domain nor application imports frameworks, HTTP, CDI or AWS SDKs.
 
-## Private draft listing
+## Revisions and conditional writes
 
-The list is a read operation over the actor's DRAFT/PRIVATE recipes. The application
-requires an ACTIVE account and returns a thin summary read model. It does not
-introduce domain entities, change state or increment version/contentRevision.
-Storage timestamp normalization changes only representation, not the Instant.
-Index/cursor details belong to the adapter; see [ADR 0003](adr/0003-private-draft-list.md).
+Every accepted mutation, including a save of unchanged content, increments version
+and sets updatedAt. Only changes to normalized title, ingredients or steps increment
+contentRevision. Provenance-only edits and lifecycle-only confirmation do not.
+A stale If-Match cannot overwrite a newer recipe; there is no automatic version retry.
 
-## Reglas para la evolución del MVP
+Creation atomically checks an ACTIVE profile and writes recipe plus ownership
+marker. Updates atomically check ACTIVE plus recipe owner, entity, expected version
+and allowed lifecycle; the existing ownership marker remains unchanged. Profile
+checks before the transaction improve error reporting but do not replace write-time
+conditions. Markers are an adapter detail, not domain entities.
 
-- El lifecycle DRAFT/SAVED es independiente de visibility PRIVATE/PUBLIC.
-- Solo el propietario modifica, borra o publica; un DRAFT nunca se publica.
-- La publicación exige contenido mínimo, displayName y procedencia válida.
-- Una copia interna es privada, independiente y conserva atribución.
-- RecipeAdaptation es un recurso separado, ligado a contentRevision.
-- version controla concurrencia; contentRevision cambia con el contenido culinario.
-- Los emails y el rawText técnico no pertenecen a las vistas públicas.
+Only owners can read private detail or mutate content. Missing and foreign recipes
+are indistinguishable. Local development identity and parsing remain simulations.
 
-Confirmación, edición, publicación, copias y adaptaciones siguen fuera de la primera
-entrega. No deducir que estas transiciones están implementadas por aparecer aquí.
+## Private catalog
+
+The collection has DRAFT (DRAFT/PRIVATE) and PRIVATE (SAVED/PRIVATE) views. It requires
+an ACTIVE account and returns thin summaries. Reading does not change revisions.
+Index/cursor mechanics belong to the adapter; cursors are bound to owner, table
+and view. Canonical reads filter stale candidates without filling sparse pages.
+See [ADR 0003](adr/0003-private-draft-list.md) and
+[ADR 0004](adr/0004-recipe-edit-confirm.md). The index is eventually consistent;
+listing is not an atomic snapshot of account state and all recipes.
+
+## Future MVP rules
+
+Publication, deletion, copies and adaptations are not implemented by this feature.
+Publication will require complete content, displayName and valid provenance; drafts
+cannot be public. Copies will be independent and preserve attribution. A separate
+RecipeAdaptation will use contentRevision to detect stale culinary content. Emails
+and technical rawText must not appear in public views.

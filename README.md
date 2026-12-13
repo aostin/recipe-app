@@ -5,8 +5,10 @@ Referencia: requisitos v1.3 aportados por el usuario (5 de octubre de 2026).
 
 ## Estado
 
-Java 21/Maven backend with a local create/list/read private-draft workflow and a
-responsive React/TypeScript/Vite UI. Listing evidence is recorded in
+Java 21/Maven backend with a local private-recipe workflow and a responsive
+React/TypeScript/Vite UI. Editing/confirmation delivery status and evidence:
+[docs/features/recipe-edit-confirm.md](docs/features/recipe-edit-confirm.md).
+Listing evidence is recorded in
 [docs/features/private-recipe-list.md](docs/features/private-recipe-list.md). Original backend evidence is recorded in
 docs/features/private-recipe-draft.md; UI progress and review evidence are in
 docs/features/private-recipe-ui.md. Identity and parsing are explicit simulations.
@@ -88,7 +90,7 @@ no de conectividad con DynamoDB ni de preparación funcional del producto.
 - backend/adapters/{bedrock,sqs,cognito}: módulos reservados de salida.
 - backend/lambdas/api: HTTP, DTOs y composición.
 - backend/lambdas/account-cleanup: entrada SQS y composición.
-- frontend: responsive React/Vite create/list/read UI; PWA remains pending.
+- frontend: responsive React/Vite recipe UI; PWA remains pending.
 - infrastructure: siguiente fase Terraform, dev/prod separados.
 - openapi/api-v1.yaml: contrato implementado hasta el momento.
 - docs: requisitos, decisiones y plan de implementación.
@@ -100,7 +102,7 @@ no de conectividad con DynamoDB ni de preparación funcional del producto.
 Lee docs/agents.md para repartir trabajo y docs/plan.md para las fases.
 La presencia de archivos de roles no inicia agentes ni trabajos en segundo plano.
 El contrato del primer flujo de borradores privados está en openapi/api-v1.yaml.
-The React UI includes the private draft catalog and consumes OpenAPI 0.3.0.
+The React UI includes the private catalog and consumes OpenAPI 0.4.0.
 See frontend/README.md for its startup commands and current limitations.
 
 
@@ -158,8 +160,9 @@ curl -i http://localhost:8080/api/v1/me/recipes/ID_RECIBIDO \
 
 Con dev-user-b la misma consulta debe devolver 404; sin X-Dev-User devuelve 401.
 La cabecera solo funciona en dev/test y no representa autenticación de producción.
-El parser fake produce contenido parcial: no hay extracción IA ni confirmación
-como SAVED. Las recetas permanecen DRAFT/PRIVATE. Contrato y errores en docs/api.md.
+The fake parser produces only a title. The editor lets you fill ingredients/steps,
+save incomplete drafts and confirm complete recipes as SAVED/PRIVATE. Identity and
+parsing remain simulations. Contract and errors: [docs/api.md](docs/api.md).
 
 ## Try the local UI
 
@@ -172,10 +175,14 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173/recipes and select a development user. Browse your draft
-cards, create a draft or open its detail. `Cargar más` continues the catalog and
+Open http://127.0.0.1:5173/recipes and select a development user. Create a draft to
+open its editor. Add ingredients and preparation steps, then use `Guardar borrador`
+or `Confirmar receta`. Open `Guardadas` in Mis recetas to find confirmed recipes;
+their detail has `Editar receta` for later corrections. `Cargar más` continues the catalog and
 `Actualizar` restarts it; recent writes can take a moment to appear in the index.
 Reloading requires selecting the user again.
+Leaving a dirty editor asks before discarding changes. A version conflict or
+uncertain write preserves the form and requires explicit reload before another save.
 The static production build disables private operations until real authentication
 is implemented. Full setup and checks: [frontend/README.md](frontend/README.md).
 

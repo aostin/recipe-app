@@ -74,3 +74,27 @@ See [the UI feature record](features/private-recipe-ui.md) for validation and re
 status, and [frontend usage](../frontend/README.md) for local operation.
 The [listing record](features/private-recipe-list.md) covers the new collection
 endpoint, read model, cursor and refresh/append concurrency strategy.
+
+## Private recipe mutation boundary
+
+The [editing/confirmation delivery](features/recipe-edit-confirm.md) adds full-form
+replacement and atomic confirmation without adding services or deployment units.
+`RecipeResource` maps strict editable JSON and strong If-Match headers into
+`RecipeService.update`. The service checks ownership/account policy and aggregate
+input budget; immutable `Recipe.Content` and `Recipe` own value/state invariants
+and culinary revision comparison. The `RecipeRepository` port leaves transaction
+details to the DynamoDB adapter.
+
+An ACTIVE profile ConditionCheck and a conditional recipe Put execute together.
+Owner, entity, version, previous lifecycle and private visibility must still match;
+an earlier read is not the concurrency guarantee. The ownership marker is retained.
+No-op saves use the same transaction, advancing version while preserving
+contentRevision. See [ADR 0004](adr/0004-recipe-edit-confirm.md).
+
+The existing GSI serves both draft and saved private views with contextual cursors.
+The frontend retains the actual detail ETag, submits it with the edited form, and
+does not retry mutations automatically. The editor disables fields during writes,
+protects dirty navigation and actor changes, and retains data after conflicts or
+ambiguous outcomes. Data-router navigation uses the already installed React Router;
+no new dependency or browser persistence is added. Abort/stale-response guards remain
+necessary because cancelling a browser request does not undo a committed write.

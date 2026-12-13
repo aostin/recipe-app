@@ -1,10 +1,10 @@
 openapi: 3.0.3
 info:
   title: Recipe App API
-  version: 0.3.0
-  description: Contrato del flujo local de borradores privados. El parser es fake y la identidad de desarrollo
-    solo se admite en dev/test. Cognito y Bedrock aún no están integrados; fuera de dev/test las rutas
-    privadas fallan cerradas con 401.
+  version: 0.4.0
+  description: Contrato del flujo local de borradores privados. El parser es fake y la identidad de desarrollo solo
+    se admite en dev/test. Cognito y Bedrock aún no están integrados; fuera de dev/test las rutas privadas fallan
+    cerradas con 401.
 paths:
   /api/v1/status:
     get:
@@ -27,15 +27,13 @@ paths:
                 - status
   /api/v1/me/recipes:
     get:
-      operationId: listMyDraftRecipes
-      summary: List private drafts belonging to the current actor
-      description: >-
-        Only the DRAFT view is implemented. Results are ordered by updatedAt descending,
-        then recipeId descending. limit bounds evaluated index candidates, not a promised
-        number of returned items. Canonical owner/state checks may shorten a page or
-        produce an empty page with a nextCursor. The eventually consistent index is not
-        a snapshot; recent writes may require refreshing. Unknown or repeated query
-        parameters are rejected. Cursors are continuation positions, not authorization.
+      operationId: listMyRecipes
+      summary: List owned drafts or saved private recipes
+      description: DRAFT selects DRAFT/PRIVATE and PRIVATE selects SAVED/PRIVATE. Results are ordered by updatedAt
+        descending, then recipeId descending. limit bounds evaluated index candidates, not a promised number of
+        returned items. Canonical owner/state checks may shorten a page or produce an empty page with a nextCursor.
+        The eventually consistent index is not a snapshot; recent writes may require refreshing. Unknown or repeated
+        query parameters are rejected. Cursors are continuation positions, not authorization.
       security:
       - localDevelopmentIdentity: []
       parameters:
@@ -43,7 +41,9 @@ paths:
         in: query
         schema:
           type: string
-          enum: [DRAFT]
+          enum:
+          - DRAFT
+          - PRIVATE
           default: DRAFT
       - name: limit
         in: query
@@ -58,16 +58,17 @@ paths:
           type: string
           minLength: 1
           maxLength: 2048
-          pattern: '^[A-Za-z0-9_-]+$'
+          pattern: ^[A-Za-z0-9_-]+$
         description: Opaque continuation from this actor, view and local table. Omit for the first page.
       responses:
         '200':
-          description: A bounded page of private draft summaries
+          description: A bounded page of owned recipe summaries
           headers:
             Cache-Control:
               schema:
                 type: string
-                enum: [no-store]
+                enum:
+                - no-store
           content:
             application/json:
               schema:
@@ -106,10 +107,9 @@ paths:
     post:
       operationId: createRecipeFromText
       summary: Crear borrador privado desde texto
-      description: La identidad del servidor fija el propietario. source omitido equivale a ORIGINAL.
-        Se rechazan campos desconocidos y atributos de propiedad/visibilidad enviados en el cuerpo. La
-        implementación local usa un parser determinista, sin IA real. La transacción exige perfil ACTIVE
-        y no permite escrituras parciales.
+      description: La identidad del servidor fija el propietario. source omitido equivale a ORIGINAL. Se rechazan
+        campos desconocidos y atributos de propiedad/visibilidad enviados en el cuerpo. La implementación local
+        usa un parser determinista, sin IA real. La transacción exige perfil ACTIVE y no permite escrituras parciales.
       security: &id001
       - localDevelopmentIdentity: []
       requestBody:
@@ -140,6 +140,11 @@ paths:
               schema:
                 type: string
               example: /api/v1/me/recipes/00000000-0000-0000-0000-000000000001
+            Cache-Control: &id002
+              schema:
+                type: string
+                enum:
+                - no-store
           content:
             application/json:
               schema:
@@ -169,8 +174,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '500':
-          description: 'INTERNAL_ERROR: fallo inesperado; nunca devuelve cuerpos internos ni texto de
-            receta.'
+          description: 'INTERNAL_ERROR: fallo inesperado; nunca devuelve cuerpos internos ni texto de receta.'
           content:
             application/problem+json:
               schema:
@@ -178,7 +182,7 @@ paths:
   /api/v1/me/recipes/{recipeId}:
     get:
       operationId: getOwnedRecipeDetail
-      summary: Consultar borrador privado propio
+      summary: Get an owned private draft or saved recipe
       security: *id001
       parameters:
       - name: recipeId
@@ -196,6 +200,7 @@ paths:
               schema:
                 type: string
               example: '"1"'
+            Cache-Control: *id002
           content:
             application/json:
               schema:
@@ -224,14 +229,187 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+    put:
+      operationId: updateOwnedRecipe
+      summary: Replace editable content, preserving lifecycle
+      description: Requires one strong quoted positive-long If-Match; weak, wildcard, lists and repeated headers
+        are rejected. A stale owned version returns 409. Ownership is checked before version disclosure. ACTIVE
+        profile and expected recipe owner/version/state are checked atomically. No automatic retries. Immutable
+        identity, original technical text and createdAt are retained. SAVED recipes remain valid SAVED recipes;
+        DRAFT may remain incomplete.
+      security:
+      - localDevelopmentIdentity: []
+      parameters:
+      - name: recipeId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Identificador opaco de la receta.
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+        example: '"1"'
+        description: Exactly one strong version ETag, maximum 9223372036854775807.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditableRecipeRequest'
+      responses:
+        '200':
+          description: Updated owned recipe with fresh ETag
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeDetail'
+          headers:
+            ETag:
+              description: Strong current recipe version
+              schema:
+                type: string
+                pattern: ^"[1-9][0-9]*"$
+              example: '"2"'
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+        '400':
+          description: 'VALIDATION_ERROR: invalid body, state transition or missing/malformed/repeated If-Match'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 'NOT_FOUND: missing and foreign private recipes are indistinguishable'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: VERSION_CONFLICT, PROFILE_REQUIRED, ACCOUNT_DELETING or ACCOUNT_INACTIVE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: STORAGE_UNAVAILABLE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: INTERNAL_ERROR without internal details
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/me/recipes/{recipeId}/confirm:
+    post:
+      operationId: confirmOwnedRecipe
+      summary: Atomically confirm corrected draft as saved
+      description: Requires one strong quoted positive-long If-Match; weak, wildcard, lists and repeated headers
+        are rejected. A stale owned version returns 409. Ownership is checked before version disclosure. ACTIVE
+        profile and expected recipe owner/version/state are checked atomically. No automatic retries. Immutable
+        identity, original technical text and createdAt are retained. Only DRAFT can be confirmed. Submitted corrections
+        and transition are one write.
+      security:
+      - localDevelopmentIdentity: []
+      parameters:
+      - name: recipeId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Identificador opaco de la receta.
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+        example: '"1"'
+        description: Exactly one strong version ETag, maximum 9223372036854775807.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditableRecipeRequest'
+      responses:
+        '200':
+          description: Updated owned recipe with fresh ETag
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeDetail'
+          headers:
+            ETag:
+              description: Strong current recipe version
+              schema:
+                type: string
+                pattern: ^"[1-9][0-9]*"$
+              example: '"2"'
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+        '400':
+          description: 'VALIDATION_ERROR: invalid body, state transition or missing/malformed/repeated If-Match'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: 'NOT_FOUND: missing and foreign private recipes are indistinguishable'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: VERSION_CONFLICT, PROFILE_REQUIRED, ACCOUNT_DELETING or ACCOUNT_INACTIVE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: STORAGE_UNAVAILABLE
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          description: INTERNAL_ERROR without internal details
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   securitySchemes:
     localDevelopmentIdentity:
       type: apiKey
       in: header
       name: X-Dev-User
-      description: Solo dev/test. Perfiles de prueba dev-user-a/dev-user-b preparados por el script local.
-        No es autenticación de producción ni se acepta en prod. Sin cabecera no hay usuario por defecto.
+      description: Solo dev/test. Perfiles de prueba dev-user-a/dev-user-b preparados por el script local. No es
+        autenticación de producción ni se acepta en prod. Sin cabecera no hay usuario por defecto.
   schemas:
     RecipeCard:
       type: object
@@ -244,13 +422,18 @@ components:
           maxLength: 200
         lifecycle:
           type: string
-          enum: [DRAFT]
+          enum:
+          - DRAFT
+          - SAVED
         visibility:
           type: string
-          enum: [PRIVATE]
+          enum:
+          - PRIVATE
         sourceType:
           type: string
-          enum: [ORIGINAL, EXTERNAL]
+          enum:
+          - ORIGINAL
+          - EXTERNAL
         sourceName:
           type: string
           maxLength: 200
@@ -260,7 +443,14 @@ components:
         updatedAt:
           type: string
           format: date-time
-      required: [recipeId, title, lifecycle, visibility, sourceType, createdAt, updatedAt]
+      required:
+      - recipeId
+      - title
+      - lifecycle
+      - visibility
+      - sourceType
+      - createdAt
+      - updatedAt
     RecipeListPage:
       type: object
       additionalProperties: false
@@ -275,7 +465,9 @@ components:
           nullable: true
           maxLength: 2048
           description: Null ends traversal. An empty items array alone does not.
-      required: [items, nextCursor]
+      required:
+      - items
+      - nextCursor
     CreateRecipeFromTextRequest:
       type: object
       additionalProperties: false
@@ -300,33 +492,48 @@ components:
           - EXTERNAL
         sourceUrl:
           type: string
-          format: uri
-          pattern: ^https?://
           maxLength: 2048
+          nullable: true
+          description: Null or blank clears the optional URL; otherwise requires HTTP/HTTPS and a host.
         sourceName:
           type: string
           maxLength: 200
+          nullable: true
         sourceAuthor:
           type: string
           maxLength: 200
+          nullable: true
       required:
       - type
-      description: Procedencia. EXTERNAL puede omitir URL mientras siga siendo borrador. No descarga URLs.
-        INTERNAL_COPY se reserva al caso de uso de copia.
+      description: Private recipe provenance; EXTERNAL may omit a URL. URLs are never fetched. Publication and internal
+        copying are separate features.
     Ingredient:
       type: object
       additionalProperties: false
       properties:
         rawText:
           type: string
+          maxLength: 2048
         name:
           type: string
+          maxLength: 200
+          nullable: true
         quantity:
           type: number
+          nullable: true
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 999999.999
+          multipleOf: 0.001
+          description: Positive decimal, at most three fractional digits after trailing-zero normalization.
         unit:
           type: string
+          maxLength: 100
+          nullable: true
         notes:
           type: string
+          maxLength: 2000
+          nullable: true
       required:
       - rawText
     RecipeStep:
@@ -338,7 +545,7 @@ components:
           minimum: 1
         instruction:
           type: string
-          minLength: 1
+          maxLength: 4000
       required:
       - order
       - instruction
@@ -354,6 +561,7 @@ components:
           type: string
           enum:
           - DRAFT
+          - SAVED
         visibility:
           type: string
           enum:
@@ -365,10 +573,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Ingredient'
+          maxItems: 100
         steps:
           type: array
           items:
             $ref: '#/components/schemas/RecipeStep'
+          maxItems: 100
         provenance:
           $ref: '#/components/schemas/RecipeSource'
         createdAt:
@@ -418,6 +628,7 @@ components:
           - PROFILE_REQUIRED
           - STORAGE_UNAVAILABLE
           - INTERNAL_ERROR
+          - VERSION_CONFLICT
         detail:
           type: string
         traceId:
@@ -429,3 +640,33 @@ components:
       - code
       - detail
       - traceId
+    EditableRecipeRequest:
+      type: object
+      additionalProperties: false
+      description: Complete replacement of editable fields; omitted/null optional values clear them. Maximum 65536
+        UTF-8 bytes summed over normalized edited string fields including provenance type (optional blank strings
+        become null after length validation), excluding retained technical rawText. Length limits count Unicode
+        code points. Step orders must be consecutive 1..n. DRAFT permits empty title/blank rows; SAVED requires
+        nonblank title, at least one ingredient and step, every ingredient with nonblank rawText or name, and every
+        step with nonblank instruction. Saving always increments version; culinary changes alone increment contentRevision.
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        ingredients:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ingredient'
+          maxItems: 100
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipeStep'
+          maxItems: 100
+        provenance:
+          $ref: '#/components/schemas/RecipeSource'
+      required:
+      - title
+      - ingredients
+      - steps
+      - provenance

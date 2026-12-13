@@ -38,7 +38,7 @@ describe('owned draft list', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Cargando tus borradores');
     await act(async () => pending.resolve({ items: [recipe('one', 'Lentejas de casa')], nextCursor: null }));
     expect(await screen.findByRole('link', { name: /Lentejas de casa/ })).toHaveAttribute('href', '/recipes/one');
-    expect(list).toHaveBeenCalledWith('dev-user-a', null, expect.any(AbortSignal));
+    expect(list).toHaveBeenCalledWith('dev-user-a', null, expect.any(AbortSignal), 'DRAFT');
     expect(screen.getByText('1 borrador cargado')).toBeVisible();
   });
   it('retries an initial failure explicitly', async () => {

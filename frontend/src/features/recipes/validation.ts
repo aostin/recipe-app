@@ -8,6 +8,7 @@ export type FormErrors = Partial<Record<keyof RecipeForm, string>>;
 export const emptyForm: RecipeForm = { text: '', sourceType: 'ORIGINAL', sourceUrl: '', sourceName: '', sourceAuthor: '' };
 // Java String.isBlank uses Character.isWhitespace, which excludes NBSP and includes U+001C–001F.
 const javaBlank = /^[\u0009-\u000D\u001C-\u0020\u1680\u2000-\u2006\u2008-\u200A\u2028\u2029\u205F\u3000]*$/u;
+export const isJavaBlank = (value: string) => javaBlank.test(value);
 export function validateForm(form: RecipeForm): FormErrors {
   const errors: FormErrors = {};
   if (javaBlank.test(form.text)) errors.text = 'Pega el texto de una receta para empezar.';

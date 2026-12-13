@@ -72,7 +72,8 @@ hallazgos al implementador y verifica correcciones cuando sea necesario.
 ## Git, herramientas y AWS
 
 Trabajar en una rama codex/<tarea> por entrega y abrir una PR cuando GitHub esté
-conectado. GitHub aún no está conectado al esqueleto: no hay flujo de PR probado.
+conectado. El remoto es `https://github.com/aostin/recipe-app`; main y la rama de
+Obsidian ya están subidas. Verificar remoto y divergencia antes de abrir PRs.
 El coordinador ejecuta la fusión solo con autorización explícita para esa PR.
 Los agentes heredan el modelo; no establecer modelos fijos en los archivos TOML.
 Las skills externas se seleccionan, se revisan y se explican antes de instalar.
